@@ -8,6 +8,9 @@ from hypothesis.extra.numpy import arrays
 
 from diff_ensemble.model import Decoder, Encoder, build_backbone_coords
 
+# Hypothesis needs bounds that are exact in float32 when it fills float32 arrays
+PI_32 = float(np.float32(np.pi))
+
 # ---------------------------------------------------------------------------
 # build_backbone_coords — shape contract and coordinate correctness
 # ---------------------------------------------------------------------------
@@ -31,7 +34,11 @@ class TestBuildBackboneCoords:
         assert bool(jnp.allclose(coords[:, 0, :], jnp.zeros((ensemble_size, 3)), atol=1e-5))
 
     @settings(deadline=None)
-    @given(arrays(np.float32, (3, 10, 2), elements=st.floats(min_value=-np.pi, max_value=np.pi)))
+    @given(
+        arrays(
+            np.float32, (3, 10, 2), elements=st.floats(min_value=-PI_32, max_value=PI_32, width=32)
+        )
+    )
     def test_coordinates_are_finite(self, np_torsions):
         """Random torsions should never produce NaN or Inf coordinates."""
         torsions = jnp.array(np_torsions)
@@ -109,7 +116,11 @@ class TestDecoder:
         assert torsions.shape == (ensemble_size, seq_len, 2)  # type: ignore[union-attr]
 
     @settings(deadline=None)
-    @given(arrays(np.float32, (10, 16), elements=st.floats(min_value=-100.0, max_value=100.0)))
+    @given(
+        arrays(
+            np.float32, (10, 16), elements=st.floats(min_value=-100.0, max_value=100.0, width=32)
+        )
+    )
     def test_torsions_bounded_in_pi(self, np_z):
         """tanh * π activation keeps all torsions in the closed interval [−π, π]."""
         seq_len = 10

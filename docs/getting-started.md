@@ -25,13 +25,13 @@ from diff_ensemble import EnsembleVAE, save_ensemble_to_pdb
 
 # 1. Build the model (90 residues, 32 latent dims, 100-member ensemble)
 model = EnsembleVAE(seq_len=90, latent_dim=32, ensemble_size=100)
-rng   = jax.random.PRNGKey(0)
+rng = jax.random.PRNGKey(0)
 
 # 2. Initialise parameters (one-time cost)
 params = model.init(rng, jnp.ones((1, 90, 4)), rng)["params"]
 
 # 3. Generate a structural ensemble from sequence features
-sequence_features = jnp.ones((1, 90, 4))   # replace with real PSSM/one-hot
+sequence_features = jnp.ones((1, 90, 4))  # replace with real PSSM/one-hot
 torsions, mean, logvar = model.apply({"params": params}, sequence_features, rng)
 
 # 4. Convert torsions to 3D coordinates (N–Cα–C backbone)
@@ -75,12 +75,12 @@ import jax.numpy as jnp
 import numpy as np
 
 # Load your experimental SAXS profile
-data      = np.loadtxt("my_protein_saxs.dat", comments="#")
-q_values  = jnp.array(data[:, 0])
-exp_saxs  = jnp.array(data[:, 1])
+data = np.loadtxt("my_protein_saxs.dat", comments="#")
+q_values = jnp.array(data[:, 0])
+exp_saxs = jnp.array(data[:, 1])
 
 # Dummy form factors (replace with real atomic scattering factors)
-n_atoms      = 3 * 90   # N, Cα, C for 90 residues
+n_atoms = 3 * 90  # N, Cα, C for 90 residues
 form_factors = jnp.ones((n_atoms, len(q_values)))
 
 # Set up training
