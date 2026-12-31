@@ -58,12 +58,13 @@ model = EnsembleVAE(seq_len=90, latent_dim=32, ensemble_size=100)
 rng = jax.random.PRNGKey(0)
 
 # Generate a structural ensemble from sequence features
-batch_x = jnp.ones((1, 90, 4)) # Example features
+batch_x = jnp.ones((1, 90, 4))  # Example features
 torsions, mean, logvar = model.apply({"params": params}, batch_x, rng)
-coords = model.generate_coordinates(torsions) # Shape: (100, 270, 3)
+coords = model.generate_coordinates(torsions)  # Shape: (100, 270, 3)
 
 # Save the cloud to a multi-model PDB for visualization
 from diff_ensemble.io import save_ensemble_to_pdb
+
 save_ensemble_to_pdb(coords, "ensemble_cloud.pdb")
 ```
 
