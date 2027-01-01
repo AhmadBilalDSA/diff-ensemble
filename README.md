@@ -10,7 +10,7 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/type%20checked-mypy-blue)](https://mypy-lang.org/)
 
-**DiffEnsemble** is a high-performance, differentiable framework for predicting structural ensembles of Intrinsically Disordered Proteins (IDPs). By combining generative deep learning with hardware-accelerated biophysics, it bridges the gap between protein sequence and solution-state experimental data.
+**DiffEnsemble** generates conformational ensembles of **Intrinsically Disordered Proteins (IDPs)** and refines them against solution-state experiments. The generative model (a VAE over backbone torsions) and the SAXS forward model are both written in JAX, so the whole pipeline is differentiable end-to-end: experimental data flows back as gradients into the ensemble, on CPU, GPU or TPU.
 
 ![DiffEnsemble: canonical backbones built from torsions, a sampled 120-member ensemble, and Flory scaling of the generated prior](https://raw.githubusercontent.com/elkins-lab/diff-ensemble/main/docs/assets/hero.png)
 
