@@ -51,3 +51,5 @@ Full auto-generated API documentation for the `diff_ensemble` package.
 ## I/O
 
 ::: diff_ensemble.io.save_ensemble_to_pdb
+
+::: diff_ensemble.io.load_ensemble_from_pdb

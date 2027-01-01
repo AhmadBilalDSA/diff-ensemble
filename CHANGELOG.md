@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as written).
 
 ### Added
+- `load_ensemble_from_pdb` reads backbone-only PDB ensembles written by
+  `save_ensemble_to_pdb`.
 - **Residual dipolar couplings are now implemented.** `diff_biophys.nmr` shipped in 0.4.0,
   so `get_ensemble_rdc` no longer raises `NotImplementedError`. It computes RDCs for bonds
   given as atom-index pairs; the new `get_ensemble_amide_rdc` reconstructs amide N-H vectors
