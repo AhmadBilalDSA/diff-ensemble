@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- `load_ensemble_from_pdb` reads backbone-only PDB ensembles written by
-  `save_ensemble_to_pdb`.
-
 ### Fixed
 - **Backbone geometry (breaking change to generated structures).** `build_backbone_coords`
   assigned each torsion to the wrong bond: the per-residue dihedrals were interleaved as
@@ -63,6 +59,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as written).
 
 ### Added
+- `load_ensemble_from_pdb` reads backbone-only PDB ensembles written by
+  `save_ensemble_to_pdb`.
+- **Residual dipolar couplings are now implemented.** `diff_biophys.nmr` shipped in 0.4.0,
+  so `get_ensemble_rdc` no longer raises `NotImplementedError`. It computes RDCs for bonds
+  given as atom-index pairs; the new `get_ensemble_amide_rdc` reconstructs amide N-H vectors
+  from the N-CA-C backbone, which cannot be addressed by index pair because the backbone
+  holds no hydrogens. Both average the *per-conformer* RDCs: the projection onto the Saupe
+  tensor is quadratic in the bond vector, so the RDC of a mean structure is not the
+  ensemble-averaged RDC, and for a disordered chain the two differ by more than the signal
+  itself. Both accept optional ensemble `weights`.
+- `get_ensemble_amide_rdc` returns values for residues 1 onwards: residue 0 has no preceding
+  carbonyl, so no amide N-H vector is defined for it (and the N-terminus is NH3+ regardless).
+  Upstream silently substitutes a fallback vector for residue 0; this package drops it rather
+  than report a non-physical coupling.
+- `get_ensemble_rdc` validates its atom indices. JAX clamps out-of-range indices instead of
+  raising, so an off-by-one bond table would otherwise have returned a plausible RDC for a
+  bond that does not exist.
+- `test_rdc_forward_path_runs_on_the_spa_ensemble`, covering the full torsions -> amide RDC
+  path on a 120-residue CASP16 T1200 ensemble, including gradient flow.
 - Geometry regression tests asserting that φ/ψ measured back out of the generated Cartesian
   coordinates match the torsions that went in, that ω stays *trans*, that bond lengths and
   angles are ideal, and that canonical (φ, ψ) values reproduce the textbook α-helix,
@@ -94,6 +109,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   residue-conditioned, and the SAXS and RDC kernels are general. The framing also sat badly
   with the CASP16 T1200 benchmark, which is two ordered SpA domains joined by a flexible
   linker, not an IDP. IDPs remain the primary target and are still named first.
+- The CASP16 T1200 RDC benchmark is still `xfail`, but for an accurate reason: it now awaits
+  the BMRB 53002 experimental table and a trained model, not a missing kernel.
+- README and the docs landing page no longer list RDCs as planned.
 
 ## [0.1.3] - 2026-06-30
 
