@@ -52,7 +52,8 @@ DiffEnsemble is **alpha** software and an active research project.
 | Differentiable backbone geometry (NeRF) | Available |
 | SAXS forward model (Debye) + training loop | Available |
 | Multi-model PDB export | Available |
-| RDCs and chemical shifts | Planned — awaiting the `diff_biophys.nmr` kernels |
+| Residual dipolar couplings (RDCs) | Available — ensemble-averaged and differentiable |
+| Chemical shifts | Planned — upstream predicts C$\alpha$ only ([#9](https://github.com/elkins-lab/diff-ensemble/issues/9)) |
 | Pretrained weights | Not yet published; train on your own data |
 
 The test suite verifies that generated backbones reproduce canonical secondary

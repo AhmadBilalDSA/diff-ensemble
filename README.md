@@ -43,7 +43,8 @@ The clearest case is an intrinsically disordered protein (IDP), which has no sta
 ### Differentiable Physics Engine
 We use the **NeRF (Natural Extension Reference Frame)** algorithm to convert predicted torsions into 3D Cartesian coordinates, with idealised bond geometry and a fixed *trans* peptide bond. These coordinates are then passed to **DiffBiophys** kernels to calculate:
 - **SAXS**: Small-Angle X-ray Scattering profiles via the Debye formula. ✅ Available
-- **NMR**: Residual Dipolar Couplings (RDCs) and Chemical Shifts. 🚧 *Planned* — the API exists in `diff_ensemble.observables`, but both raise `NotImplementedError` pending the `diff_biophys.nmr` kernels.
+- **NMR — RDCs**: ✅ ensemble-averaged Residual Dipolar Couplings, differentiable end-to-end. `get_ensemble_amide_rdc` reconstructs amide N–H vectors from the backbone; `get_ensemble_rdc` handles any bond given as an atom-index pair.
+- **NMR — chemical shifts**: 🚧 *Planned*. `get_ensemble_chemical_shifts` still raises `NotImplementedError`: upstream predicts Cα only, while the declared signature promises six nuclei ([#9](https://github.com/elkins-lab/diff-ensemble/issues/9)).
 
 ### Current Status
 
@@ -64,7 +65,7 @@ What the test suite establishes today, on an **untrained** model:
 Benchmarks that require a **trained** model are present as explicitly
 `xfail`-marked targets rather than passing assertions, so the gap is visible:
 - **Sic1** (Forman-Kay Group, *JACS 2020*): experimental $R_g \approx 30.5$ Å. The untrained prior gives ≈19.7 Å.
-- **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002, blocked on the RDC kernel.
+- **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002. The forward path now runs on a 120-residue SpA ensemble; the benchmark itself awaits the experimental RDC table ([#13](https://github.com/elkins-lab/diff-ensemble/issues/13)) and a trained model ([#10](https://github.com/elkins-lab/diff-ensemble/issues/10)).
 
 ---
 
