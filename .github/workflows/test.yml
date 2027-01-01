@@ -16,6 +16,11 @@ env:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    # Jobs that actually run finish in 2-6 minutes; 20 is generous headroom.
+    # This bounds a hung *execution* (a deadlocked test, a wedged pip) instead
+    # of letting GitHub's 6-hour default apply. It does NOT cover time spent
+    # waiting for a runner, which is not counted against this limit.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

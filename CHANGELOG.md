@@ -96,6 +96,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI now generates a coverage report, so the Codecov badge reflects real data. Previously
   `pytest` ran without `--cov` and the upload step had nothing to send.
 - CI no longer tests NumPy 2.2.6 on Python 3.14, a combination NumPy does not support.
+- Every CI job now sets `timeout-minutes` (20 for the test matrix, 15 for docs and publish).
+  GitHub's default is 6 hours, so a hung job previously burned wall-clock while reporting
+  nothing useful. Note this bounds execution only: queue time is not counted against it.
 - The package summary, keywords and README lead paragraph now front-load the terms people
   actually search for (IDP, SAXS, JAX, conformational ensemble) instead of opening with
   framework vocabulary.
