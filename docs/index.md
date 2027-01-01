@@ -1,9 +1,9 @@
 # DiffEnsemble
 
-**Differentiable structural ensemble prediction for intrinsically disordered proteins.**
+**Differentiable structural ensemble prediction for flexible and intrinsically disordered proteins.**
 
-DiffEnsemble predicts the *ensemble* of conformations a disordered protein
-samples in solution, and trains that prediction end-to-end against experimental
+DiffEnsemble predicts the *ensemble* of conformations a flexible or disordered
+protein samples in solution, and trains that prediction end-to-end against experimental
 data. A Flax variational autoencoder generates backbone torsions, a
 differentiable NeRF engine turns them into 3D coordinates, and JAX biophysical
 kernels compute ensemble-averaged observables — so the error against an
@@ -19,10 +19,15 @@ one vmapped forward pass. Right: the generated prior follows Flory-like scaling.
 
 ## Why ensembles?
 
-Unlike a folded protein, an IDP has no single structure. Methods that predict one
-static model cannot describe it. SAXS, NMR and smFRET measure *ensemble averages*,
-so recovering coordinates from them is an underdetermined inverse problem —
-see [Theory](theory.md) for how DiffEnsemble sets it up.
+An intrinsically disordered protein (IDP) has no single structure, so methods
+that predict one static model cannot describe it. The same holds, less
+absolutely, for any protein whose behaviour in solution is not captured by one
+conformer: a flexible interdomain linker, a mobile loop, a multidomain protein
+whose domains reorient.
+
+SAXS, NMR and smFRET all measure *ensemble averages*, so recovering coordinates
+from them is an underdetermined inverse problem — see [Theory](theory.md) for how
+DiffEnsemble sets it up.
 
 ## Install
 

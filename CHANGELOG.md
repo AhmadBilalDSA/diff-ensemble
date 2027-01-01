@@ -82,6 +82,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package summary, keywords and README lead paragraph now front-load the terms people
   actually search for (IDP, SAXS, JAX, conformational ensemble) instead of opening with
   framework vocabulary.
+- The project is described as targeting **flexible and intrinsically disordered proteins**
+  rather than IDPs alone. Nothing in the package is IDP-specific: the decoder is not
+  residue-conditioned, and the SAXS and RDC kernels are general. The framing also sat badly
+  with the CASP16 T1200 benchmark, which is two ordered SpA domains joined by a flexible
+  linker, not an IDP. IDPs remain the primary target and are still named first.
 
 ## [0.1.3] - 2026-06-30
 
