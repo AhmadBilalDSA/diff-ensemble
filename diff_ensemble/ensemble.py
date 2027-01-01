@@ -1,6 +1,6 @@
 """High-level API for ensemble prediction and population-weighted averaging.
 
-:class:`EnsemblePredictor` wraps a trained :class:`~diff_ensemble.model.EnsembleVAE`
+[EnsemblePredictor][diff_ensemble.ensemble.EnsemblePredictor] wraps a trained [EnsembleVAE][diff_ensemble.model.EnsembleVAE]
 and provides a convenient interface for:
 
 * Generating structural ensembles from sequence features.
@@ -8,10 +8,10 @@ and provides a convenient interface for:
 * Computing standard structural statistics (Rg, end-to-end distance).
 
 Both structural statistics are reported as root-mean-square ensemble values —
-:math:`\\sqrt{\\langle R_g^2 \\rangle}` and
-:math:`\\sqrt{\\langle R_{ee}^2 \\rangle}` — matching what experiment and
-polymer theory are defined in terms of.  See :meth:`EnsemblePredictor.compute_rg`
-and :meth:`EnsemblePredictor.compute_end_to_end_distance`.
+$\\sqrt{\\langle R_g^2 \\rangle}$ and
+$\\sqrt{\\langle R_{ee}^2 \\rangle}$ — matching what experiment and
+polymer theory are defined in terms of.  See [compute_rg][diff_ensemble.ensemble.EnsemblePredictor.compute_rg]
+and [compute_end_to_end_distance][diff_ensemble.ensemble.EnsemblePredictor.compute_end_to_end_distance].
 """
 
 from collections.abc import Callable
@@ -24,16 +24,18 @@ from diff_ensemble.model import EnsembleVAE, build_backbone_coords
 
 
 class EnsemblePredictor:
-    """High-level wrapper for a trained :class:`EnsembleVAE`.
+    """High-level wrapper for a trained [EnsembleVAE][diff_ensemble.model.EnsembleVAE].
 
     Args:
-        model: An :class:`~diff_ensemble.model.EnsembleVAE` instance.
+        model: An [EnsembleVAE][diff_ensemble.model.EnsembleVAE] instance.
         params: Trained Flax parameter dict (from ``model.init`` or a
             checkpoint).
 
-    Example::
-
+    Example:
+        ```python
         import jax
+        import jax.numpy as jnp
+
         from diff_ensemble import EnsembleVAE, EnsemblePredictor
 
         model = EnsembleVAE(seq_len=90, latent_dim=32, ensemble_size=100)
@@ -43,6 +45,7 @@ class EnsemblePredictor:
         predictor = EnsemblePredictor(model, params)
         coords = predictor.predict(jnp.ones((1, 90, 4)), rng)
         print(predictor.compute_rg(coords))
+        ```
     """
 
     def __init__(self, model: EnsembleVAE, params: dict[str, Any]) -> None:
@@ -136,24 +139,24 @@ class EnsemblePredictor:
         r"""Compute the ensemble-averaged radius of gyration.
 
         The ensemble value is the root-mean-square radius of gyration,
-        :math:`\sqrt{\langle R_g^2 \rangle}`, **not** the mean of the per-model
-        :math:`R_g`.  This is the quantity a scattering experiment reports: the
+        $\sqrt{\langle R_g^2 \rangle}$, **not** the mean of the per-model
+        $R_g$.  This is the quantity a scattering experiment reports: the
         ensemble-averaged intensity is the population-weighted sum of the
         per-conformer intensities, and the Guinier expansion
-        :math:`I(q) \approx I(0)\exp(-q^2 R_g^2 / 3)` is linear in
-        :math:`R_g^2`, so a Guinier fit of an ensemble recovers
-        :math:`\sqrt{\langle R_g^2 \rangle}`.
+        $I(q) \approx I(0)\exp(-q^2 R_g^2 / 3)$ is linear in
+        $R_g^2$, so a Guinier fit of an ensemble recovers
+        $\sqrt{\langle R_g^2 \rangle}$.
 
-        By Jensen's inequality :math:`\sqrt{\langle R_g^2 \rangle} \ge
-        \langle R_g \rangle`, with equality only for a perfectly monodisperse
+        By Jensen's inequality $\sqrt{\langle R_g^2 \rangle} \ge
+        \langle R_g \rangle$, with equality only for a perfectly monodisperse
         ensemble.  The gap grows with conformational heterogeneity, so it is
         widest for exactly the disordered ensembles this package targets —
         which is why the mean is not a safe substitute.  Use
         ``rg_per_model.mean()`` if the plain mean is what you want.
 
-        :meth:`compute_end_to_end_distance` follows the same convention and
-        returns :math:`\sqrt{\langle R_{ee}^2 \rangle}`.  The two are related
-        by :math:`\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle` for an
+        [compute_end_to_end_distance][diff_ensemble.ensemble.EnsemblePredictor.compute_end_to_end_distance] follows the same convention and
+        returns $\sqrt{\langle R_{ee}^2 \rangle}$.  The two are related
+        by $\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle$ for an
         ideal chain — a relation that holds between the mean squares, not
         between the means.
 
@@ -189,18 +192,18 @@ class EnsemblePredictor:
         Measures the distance between the N-terminal N atom (index 0) and the
         C-terminal C atom (last atom) of each backbone model.
 
-        As with :meth:`compute_rg`, the ensemble value is the root-mean-square
-        distance :math:`\sqrt{\langle R_{ee}^2 \rangle}`, **not** the mean of
-        the per-model :math:`R_{ee}`.  Polymer theory is written in terms of
+        As with [compute_rg][diff_ensemble.ensemble.EnsemblePredictor.compute_rg], the ensemble value is the root-mean-square
+        distance $\sqrt{\langle R_{ee}^2 \rangle}$, **not** the mean of
+        the per-model $R_{ee}$.  Polymer theory is written in terms of
         the mean *square*: an ideal chain obeys
-        :math:`\langle R_{ee}^2 \rangle = N b^2` and
-        :math:`\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle`, and Flory
-        scaling :math:`\langle R_{ee}^2 \rangle^{1/2} \propto N^{\nu}` is
+        $\langle R_{ee}^2 \rangle = N b^2$ and
+        $\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle$, and Flory
+        scaling $\langle R_{ee}^2 \rangle^{1/2} \propto N^{\nu}$ is
         defined on the same quantity.  Averaging the distances instead would
         not satisfy those relations.
 
-        By Jensen's inequality :math:`\sqrt{\langle R_{ee}^2 \rangle} \ge
-        \langle R_{ee} \rangle`, with equality only for a monodisperse
+        By Jensen's inequality $\sqrt{\langle R_{ee}^2 \rangle} \ge
+        \langle R_{ee} \rangle$, with equality only for a monodisperse
         ensemble.  Use ``ree_per_model.mean()`` if the plain mean is what you
         want.
 

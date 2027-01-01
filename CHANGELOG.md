@@ -48,6 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   written.
 - On Python 3.14, NumPy 2.3.2 or later is now required. Older versions do not support Python 3.14 and can silently overwrite arrays that are still in use, giving wrong results ([numpy/numpy#28681](https://github.com/numpy/numpy/issues/28681)).
 
+### Documentation
+- Docstrings now use Markdown rather than reStructuredText roles. The API reference
+  rendered 41 `:class:` / `:func:` / `:meth:` / `:math:` roles as literal text, including
+  every mathematical expression, because mkdocstrings' Python handler does not interpret
+  Sphinx roles. Cross-references are now mkdocstrings identifiers that render as working
+  links, math uses `$...$` and renders through the already-configured arithmatex/MathJax
+  pipeline, `.. note::` directives are Material admonitions, and the `EnsemblePredictor`
+  example is a fenced code block (with the missing `jax.numpy` import added, so it runs
+  as written).
+
 ### Added
 - Geometry regression tests asserting that φ/ψ measured back out of the generated Cartesian
   coordinates match the torsions that went in, that ω stays *trans*, that bond lengths and

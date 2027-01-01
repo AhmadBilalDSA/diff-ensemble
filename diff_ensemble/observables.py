@@ -47,10 +47,10 @@ def get_ensemble_rdc(
 ) -> jnp.ndarray:
     """Calculate ensemble-averaged Residual Dipolar Couplings (RDCs).
 
-    .. note::
-        This function requires the ``diff_biophys.nmr.rdc`` kernel, which is
-        planned for a future release.  Calling it will raise
-        :exc:`NotImplementedError` until the kernel is available.
+    !!! note
+        This function requires the `diff_biophys.nmr.rdc` kernel, which is
+        planned for a future release. Calling it will raise
+        `NotImplementedError` until the kernel is available.
 
     Args:
         coords: ``(M, N, 3)`` ensemble coordinates.
@@ -78,10 +78,10 @@ def get_ensemble_chemical_shifts(
 ) -> jnp.ndarray:
     """Calculate ensemble-averaged backbone chemical shifts.
 
-    .. note::
-        This function requires the ``diff_biophys.nmr.shifts`` kernel, which is
-        planned for a future release.  Calling it will raise
-        :exc:`NotImplementedError` until the kernel is available.
+    !!! note
+        This function requires the `diff_biophys.nmr.shifts` kernel, which is
+        planned for a future release. Calling it will raise
+        `NotImplementedError` until the kernel is available.
 
     Args:
         coords: ``(M, N, 3)`` ensemble coordinates.

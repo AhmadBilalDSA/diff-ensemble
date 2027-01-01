@@ -177,7 +177,7 @@ class EnsembleVAE(nn.Module):
     The model encodes sequence features into a latent Gaussian distribution,
     draws ``ensemble_size`` samples, and decodes each sample into a set of
     backbone torsion angles.  Coordinates are obtained by calling
-    :func:`build_backbone_coords`.
+    [build_backbone_coords][diff_ensemble.model.build_backbone_coords].
 
     Attributes:
         seq_len: Number of residues in the protein.
@@ -228,7 +228,7 @@ class EnsembleVAE(nn.Module):
     def generate_coordinates(self, torsions: jnp.ndarray) -> jnp.ndarray:
         """Convert backbone torsions to N–Cα–C Cartesian coordinates.
 
-        Delegates to the module-level :func:`build_backbone_coords` function,
+        Delegates to the module-level [build_backbone_coords][diff_ensemble.model.build_backbone_coords] function,
         which is safe to call inside or outside a JIT-compiled context.
 
         Args:
