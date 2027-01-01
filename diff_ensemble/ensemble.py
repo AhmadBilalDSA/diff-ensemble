@@ -6,6 +6,12 @@ and provides a convenient interface for:
 * Generating structural ensembles from sequence features.
 * Computing population-weighted ensemble averages of arbitrary observables.
 * Computing standard structural statistics (Rg, end-to-end distance).
+
+Both structural statistics are reported as root-mean-square ensemble values —
+:math:`\\sqrt{\\langle R_g^2 \\rangle}` and
+:math:`\\sqrt{\\langle R_{ee}^2 \\rangle}` — matching what experiment and
+polymer theory are defined in terms of.  See :meth:`EnsemblePredictor.compute_rg`
+and :meth:`EnsemblePredictor.compute_end_to_end_distance`.
 """
 
 from collections.abc import Callable
@@ -144,6 +150,12 @@ class EnsemblePredictor:
         widest for exactly the disordered ensembles this package targets —
         which is why the mean is not a safe substitute.  Use
         ``rg_per_model.mean()`` if the plain mean is what you want.
+
+        :meth:`compute_end_to_end_distance` follows the same convention and
+        returns :math:`\sqrt{\langle R_{ee}^2 \rangle}`.  The two are related
+        by :math:`\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle` for an
+        ideal chain — a relation that holds between the mean squares, not
+        between the means.
 
         Args:
             coords: ``(M, N, 3)`` ensemble coordinates.
