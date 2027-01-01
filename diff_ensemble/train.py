@@ -21,16 +21,16 @@ def create_train_state(
     learning_rate: float,
     input_shape: tuple[int, ...],
 ) -> TrainState:
-    """Initialise model parameters and return an initial :class:`TrainState`.
+    """Initialise model parameters and return an initial [TrainState][diff_ensemble.train.TrainState].
 
     Args:
-        model: An :class:`~diff_ensemble.model.EnsembleVAE` instance.
+        model: An [EnsembleVAE][diff_ensemble.model.EnsembleVAE] instance.
         rng: JAX PRNG key.
         learning_rate: Adam learning rate.
         input_shape: Shape of a single input batch, e.g. ``(1, seq_len, 4)``.
 
     Returns:
-        Initialised :class:`TrainState`.
+        Initialised [TrainState][diff_ensemble.train.TrainState].
     """
     init_key, step_key = jax.random.split(rng)
     params = model.init(init_key, jnp.ones(input_shape), init_key)["params"]
@@ -56,7 +56,7 @@ def train_step(
     state is returned with a freshly split key ready for the next step.
 
     Args:
-        state: Current :class:`TrainState`.
+        state: Current [TrainState][diff_ensemble.train.TrainState].
         batch_x: ``(1, seq_len, features)`` sequence feature tensor.
         exp_saxs: ``(Q,)`` experimental SAXS intensities.
         q_values: ``(Q,)`` scattering vector magnitudes.
