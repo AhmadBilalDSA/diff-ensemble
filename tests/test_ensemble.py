@@ -188,6 +188,61 @@ class TestComputeEndToEndDistance:
         avg_ree, _ = predictor.compute_end_to_end_distance(coords)
         assert float(avg_ree) == pytest.approx(5.0, rel=1e-5)
 
+    def test_returns_root_mean_square_not_mean(self, predictor_setup):
+        r"""The ensemble value must be sqrt(<R_ee²>), not <R_ee>.
+
+        Polymer theory is written in terms of the mean square: an ideal chain
+        obeys <R_ee²> = N b² and <R_ee²> = 6<Rg²>, and Flory scaling is defined
+        on sqrt(<R_ee²>). Averaging distances would not satisfy those.
+        """
+        predictor, _, _ = predictor_setup
+        # Two conformers with end-to-end distances of exactly 3 and 4 Å.
+        coords = jnp.array(
+            [
+                [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+                [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 4.0, 0.0]],
+            ]
+        )
+        rms_ree, ree_per_model = predictor.compute_end_to_end_distance(coords)
+
+        assert np.asarray(ree_per_model) == pytest.approx([3.0, 4.0], rel=1e-5)
+        # sqrt((9 + 16) / 2) = 3.53553..., which is NOT the mean 3.5
+        assert float(rms_ree) == pytest.approx(3.5355339, rel=1e-5)
+        assert float(rms_ree) != pytest.approx(3.5, rel=1e-4)
+
+    def test_rms_exceeds_mean_for_spread_ensemble(self, predictor_setup):
+        """Jensen's inequality: sqrt(<R_ee²>) >= <R_ee>, strict when R_ee varies."""
+        predictor, features, rng = predictor_setup
+        coords = predictor.predict(features, rng)
+        rms_ree, ree_per_model = predictor.compute_end_to_end_distance(coords)
+
+        assert float(jnp.std(ree_per_model)) > 0.0, "Need a spread ensemble for this test"
+        assert float(rms_ree) > float(jnp.mean(ree_per_model))
+
+    def test_weighted_rms_uses_squared_average(self, predictor_setup):
+        """Non-uniform weights average R_ee², not R_ee."""
+        predictor, _, _ = predictor_setup
+        coords = jnp.array(
+            [
+                [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+                [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 4.0, 0.0]],
+            ]
+        )
+        weights = jnp.array([0.25, 0.75])
+        rms_ree, _ = predictor.compute_end_to_end_distance(coords, weights=weights)
+        # sqrt(0.25*9 + 0.75*16) = sqrt(14.25)
+        assert float(rms_ree) == pytest.approx(float(jnp.sqrt(14.25)), rel=1e-5)
+
+    def test_single_model_weight_selects_that_model(self, predictor_setup):
+        """Putting all weight on one model should return that model's R_ee."""
+        predictor, features, rng = predictor_setup
+        coords = predictor.predict(features, rng)
+        _, ree_per_model = predictor.compute_end_to_end_distance(coords)
+        target = 1
+        weights = jnp.zeros(ENSEMBLE_SIZE).at[target].set(1.0)
+        rms_ree, _ = predictor.compute_end_to_end_distance(coords, weights=weights)
+        assert float(rms_ree) == pytest.approx(float(ree_per_model[target]), rel=1e-5)
+
 
 # ---------------------------------------------------------------------------
 # EnsemblePredictor.compute_population_average

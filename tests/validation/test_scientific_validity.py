@@ -318,3 +318,29 @@ def test_ped_parity_validation():
     print(f"Reference PED Rg: {ref_rg:.2f} Å, Model Rg: {model_rg:.2f} Å")
     assert ref_rg > 0
     assert model_rg > 0
+
+
+def test_end_to_end_and_rg_obey_ideal_chain_relation():
+    r"""<R_ee²> ≈ 6<Rg²>, the ideal-chain relation.
+
+    A Gaussian chain satisfies :math:`\langle R_{ee}^2 \rangle =
+    6 \langle R_g^2 \rangle` exactly; a real chain with excluded volume sits
+    somewhat above 6. The bounds are deliberately loose — the point is that
+    the two size measures are mutually consistent, which holds only for the
+    mean *square* averages, not for the means of the distances.
+    """
+    seq_len = 100
+    model = EnsembleVAE(seq_len=seq_len, latent_dim=16, ensemble_size=200)
+    rng = jax.random.PRNGKey(0)
+    params = model.init(rng, jnp.ones((1, seq_len, 4)), rng)["params"]  # type: ignore[index]
+    torsions, _, _ = model.apply({"params": params}, jnp.ones((1, seq_len, 4)), rng)  # type: ignore[misc]
+    coords = model.generate_coordinates(torsions)
+
+    center = jnp.mean(coords, axis=1, keepdims=True)
+    mean_rg_sq = float(jnp.mean(jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1)))
+    ree = jnp.linalg.norm(coords[:, -1, :] - coords[:, 0, :], axis=-1)
+    mean_ree_sq = float(jnp.mean(jnp.square(ree)))
+
+    ratio = mean_ree_sq / mean_rg_sq
+    print(f"<R_ee²>/<Rg²> = {ratio:.2f} (ideal chain: 6.0)")
+    assert 5.0 < ratio < 7.5, f"<R_ee²>/<Rg²> = {ratio:.2f} is far from the ideal-chain 6.0"
