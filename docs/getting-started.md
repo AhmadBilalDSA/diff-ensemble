@@ -57,12 +57,15 @@ predictor = EnsemblePredictor(model, params)
 # Generate coordinates
 coords = predictor.predict(sequence_features, rng)
 
-# Structural statistics
-avg_rg, rg_per_model = predictor.compute_rg(coords)
-print(f"Ensemble Rg = {avg_rg:.1f} Å")
+# Structural statistics. Both return the root-mean-square ensemble value --
+# sqrt(<Rg^2>) and sqrt(<R_ee^2>) -- which is what experiment and polymer
+# theory are defined in terms of. The per-model arrays come back alongside,
+# so rg_per_model.mean() gives the plain mean if you need it.
+rms_rg, rg_per_model = predictor.compute_rg(coords)
+print(f"Ensemble Rg = {rms_rg:.1f} Å   (spread: {rg_per_model.std():.1f} Å)")
 
-avg_ree, _ = predictor.compute_end_to_end_distance(coords)
-print(f"End-to-end distance = {avg_ree:.1f} Å")
+rms_ree, _ = predictor.compute_end_to_end_distance(coords)
+print(f"End-to-end distance = {rms_ree:.1f} Å")
 ```
 
 ---

@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inequality), so the gap is widest for exactly the disordered ensembles this package
   targets. The per-model array is still returned, so `rg_per_model.mean()` recovers the old
   value. The validation helpers and the README figure use the same definition.
+- **`EnsemblePredictor.compute_end_to_end_distance` likewise returns sqrt(<R_ee²>)** rather
+  than the mean of the per-model distances. Polymer theory is written in terms of the mean
+  square: an ideal chain obeys <R_ee²> = N b² and <R_ee²> = 6<Rg²>, and Flory scaling is
+  defined on sqrt(<R_ee²>). The per-model array is still returned.
 - `save_ensemble_to_pdb` failed `mypy` under NumPy 2.2.6 stubs: `np.asarray` narrows the
   parameter to a precise shape type that those stubs reject when assigned to Biotite's
   `coord` attribute. The conversion now binds a separately annotated local.

@@ -6,6 +6,12 @@ and provides a convenient interface for:
 * Generating structural ensembles from sequence features.
 * Computing population-weighted ensemble averages of arbitrary observables.
 * Computing standard structural statistics (Rg, end-to-end distance).
+
+Both structural statistics are reported as root-mean-square ensemble values —
+:math:`\\sqrt{\\langle R_g^2 \\rangle}` and
+:math:`\\sqrt{\\langle R_{ee}^2 \\rangle}` — matching what experiment and
+polymer theory are defined in terms of.  See :meth:`EnsemblePredictor.compute_rg`
+and :meth:`EnsemblePredictor.compute_end_to_end_distance`.
 """
 
 from collections.abc import Callable
@@ -145,6 +151,12 @@ class EnsemblePredictor:
         which is why the mean is not a safe substitute.  Use
         ``rg_per_model.mean()`` if the plain mean is what you want.
 
+        :meth:`compute_end_to_end_distance` follows the same convention and
+        returns :math:`\sqrt{\langle R_{ee}^2 \rangle}`.  The two are related
+        by :math:`\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle` for an
+        ideal chain — a relation that holds between the mean squares, not
+        between the means.
+
         Args:
             coords: ``(M, N, 3)`` ensemble coordinates.
             weights: ``(M,)`` population weights.  Defaults to uniform.
@@ -172,24 +184,41 @@ class EnsemblePredictor:
         coords: jnp.ndarray,
         weights: jnp.ndarray | None = None,
     ) -> tuple[jnp.ndarray, jnp.ndarray]:
-        """Compute the ensemble-averaged end-to-end distance.
+        r"""Compute the ensemble-averaged end-to-end distance.
 
         Measures the distance between the N-terminal N atom (index 0) and the
         C-terminal C atom (last atom) of each backbone model.
+
+        As with :meth:`compute_rg`, the ensemble value is the root-mean-square
+        distance :math:`\sqrt{\langle R_{ee}^2 \rangle}`, **not** the mean of
+        the per-model :math:`R_{ee}`.  Polymer theory is written in terms of
+        the mean *square*: an ideal chain obeys
+        :math:`\langle R_{ee}^2 \rangle = N b^2` and
+        :math:`\langle R_{ee}^2 \rangle = 6 \langle R_g^2 \rangle`, and Flory
+        scaling :math:`\langle R_{ee}^2 \rangle^{1/2} \propto N^{\nu}` is
+        defined on the same quantity.  Averaging the distances instead would
+        not satisfy those relations.
+
+        By Jensen's inequality :math:`\sqrt{\langle R_{ee}^2 \rangle} \ge
+        \langle R_{ee} \rangle`, with equality only for a monodisperse
+        ensemble.  Use ``ree_per_model.mean()`` if the plain mean is what you
+        want.
 
         Args:
             coords: ``(M, N, 3)`` ensemble coordinates.
             weights: ``(M,)`` population weights.  Defaults to uniform.
 
         Returns:
-            ``(avg_ree, ree_per_model)`` — weighted mean R_ee and per-model
-            values (both in Ångströms).
+            ``(rms_ree, ree_per_model)`` — the population-weighted
+            root-mean-square R_ee and the per-model values (both in Ångströms).
         """
         ensemble_size = coords.shape[0]
         if weights is None:
             weights = jnp.ones(ensemble_size) / ensemble_size
 
         ree_per_model = jnp.linalg.norm(coords[:, -1, :] - coords[:, 0, :], axis=-1)
-        avg_ree = jnp.average(ree_per_model, weights=weights)
 
-        return avg_ree, ree_per_model
+        # Average R_ee², then take the root: sqrt(<R_ee²>), not <R_ee>.
+        rms_ree = jnp.sqrt(jnp.average(jnp.square(ree_per_model), weights=weights))
+
+        return rms_ree, ree_per_model

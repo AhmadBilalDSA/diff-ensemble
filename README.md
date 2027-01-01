@@ -56,6 +56,7 @@ download. Contributions and benchmark data are very welcome.
 What the test suite establishes today, on an **untrained** model:
 - **Geometric correctness**: generated backbones reproduce the canonical α-helix, β-strand and polyproline-II rise per residue; φ/ψ measured back out of the Cartesian coordinates match the values that went in; Cα–Cα spacing is 3.80 Å across the *trans* peptide bond.
 - **Polymer Physics**: the VAE prior follows Flory-like scaling, $R_g \propto N^{\nu}$ with $\nu \approx 0.56$ (ideal good-solvent value: 0.588).
+- **Mutually consistent size measures**: the ensemble satisfies the ideal-chain relation $\langle R_{ee}^2 \rangle \approx 6 \langle R_g^2 \rangle$.
 - **Internal consistency**: the ensemble $\sqrt{\langle R_g^2 \rangle}$ computed from coordinates agrees with a Guinier fit of the computed SAXS profile, converging on it as $q \to 0$, and the Kratky profile shows the expected disorder signature.
 
 Benchmarks that require a **trained** model are present as explicitly
