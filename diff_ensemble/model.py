@@ -18,13 +18,39 @@ _A_CA_C_N: float = 2.030  # 116.3°
 
 _OMEGA: float = jnp.pi  # Trans peptide bond
 
-# The first three atoms in init_coords are placed manually; NeRF builds from
-# atom 4 onward, so we drop the first triplet from bonds/angles/dihedrals.
-_INIT_COORDS = jnp.array([[0.0, 0.0, 0.0], [1.458, 0.0, 0.0], [2.0, 1.2, 0.0]])
+# Idealised geometry for the first residue (N, Cα, C of residue 0).  NeRF needs
+# three seed atoms before it can place atom 4, so these are positioned
+# analytically: N at the origin, Cα along +x at the ideal N–Cα distance, and C
+# in the xy-plane at the ideal Cα–C distance and ∠(N, Cα, C) bond angle.
+_INIT_COORDS = jnp.array(
+    [
+        [0.0, 0.0, 0.0],
+        [_B_N_CA, 0.0, 0.0],
+        [
+            _B_N_CA - _B_CA_C * jnp.cos(_A_N_CA_C),
+            _B_CA_C * jnp.sin(_A_N_CA_C),
+            0.0,
+        ],
+    ]
+)
 
 
 def build_backbone_coords(torsions: jnp.ndarray) -> jnp.ndarray:
     """Convert backbone torsions (φ, ψ) to N–Cα–C Cartesian coordinates.
+
+    Atoms are emitted in the order ``N, Cα, C`` per residue, so residue *i*
+    occupies indices ``3i, 3i + 1, 3i + 2``.
+
+    The peptide geometry follows the standard IUPAC definitions, in which each
+    dihedral is named for the four atoms that define it:
+
+    * ``ψ_i``  = ∠(N_i, Cα_i, C_i, N_{i+1})     — places ``N_{i+1}``
+    * ``ω_i``  = ∠(Cα_i, C_i, N_{i+1}, Cα_{i+1}) — places ``Cα_{i+1}``
+    * ``φ_{i+1}`` = ∠(C_i, N_{i+1}, Cα_{i+1}, C_{i+1}) — places ``C_{i+1}``
+
+    ω is held fixed at π (the *trans* peptide bond).  Because φ of the first
+    residue and ψ of the last residue have no flanking atoms, they are
+    undefined and the corresponding entries of ``torsions`` are ignored.
 
     Args:
         torsions: ``(ensemble_size, seq_len, 2)`` array where the last axis is
@@ -38,27 +64,29 @@ def build_backbone_coords(torsions: jnp.ndarray) -> jnp.ndarray:
         raise ValueError(
             f"Expected torsions shape (ensemble_size, seq_len, 2), got {torsions.shape}"
         )
-    ensemble_size, n_res, _ = torsions.shape
+    _, n_res, _ = torsions.shape
 
-    # Pre-compute the *static* geometry arrays once, outside vmap.
-    # Pattern per residue: (C→N bond, N→Cα bond, Cα→C bond)
-    bond_pattern = jnp.array([_B_C_N, _B_N_CA, _B_CA_C] * n_res)  # (3*n_res,)
-    angle_pattern = jnp.array([_A_CA_C_N, _A_C_N_CA, _A_N_CA_C] * n_res)  # (3*n_res,)
-    omega_vec = jnp.full((n_res,), _OMEGA)  # (n_res,)
+    if n_res < 2:
+        raise ValueError(
+            f"Need at least 2 residues to build a backbone, got seq_len={n_res}. "
+            "A single residue has no peptide bond, so no torsion is defined."
+        )
 
-    # Drop first triplet — those atoms are provided via init_coords.
-    bonds = bond_pattern[3:]  # (3*n_res - 3,)
-    angles = angle_pattern[3:]  # (3*n_res - 3,)
+    # Pre-compute the *static* geometry arrays once, outside vmap.  Residue 0 is
+    # supplied via _INIT_COORDS, so NeRF places the 3*(n_res - 1) atoms of
+    # residues 1..n_res-1.  Per placed residue the order is (N, Cα, C).
+    n_placed = n_res - 1
+    bonds = jnp.array([_B_C_N, _B_N_CA, _B_CA_C] * n_placed)  # (3*n_placed,)
+    angles = jnp.array([_A_CA_C_N, _A_C_N_CA, _A_N_CA_C] * n_placed)  # (3*n_placed,)
+    omega_vec = jnp.full((n_placed,), _OMEGA)
 
     def _build_one(torsion_pair: jnp.ndarray) -> jnp.ndarray:
         """Build one structure from ``(n_res, 2)`` torsions."""
         phi = torsion_pair[:, 0]  # (n_res,)
         psi = torsion_pair[:, 1]  # (n_res,)
 
-        # Interleave: for each residue the dihedral order is (ω, φ, ψ).
-        # Stack columns then flatten to (3*n_res,) and drop the first triplet.
-        dihedrals_full = jnp.stack([omega_vec, phi, psi], axis=1).reshape(-1)
-        dihedrals = dihedrals_full[3:]  # (3*n_res - 3,)
+        # For each placed residue i+1 the dihedral order is (ψ_i, ω_i, φ_{i+1}).
+        dihedrals = jnp.stack([psi[:n_placed], omega_vec, phi[1:]], axis=1).reshape(-1)
 
         return cast(jnp.ndarray, chain_nerf(_INIT_COORDS, bonds, angles, dihedrals))
 
@@ -151,7 +179,7 @@ class EnsembleVAE(nn.Module):
     backbone torsion angles.  Coordinates are obtained by calling
     :func:`build_backbone_coords`.
 
-    Args:
+    Attributes:
         seq_len: Number of residues in the protein.
         latent_dim: Dimensionality of the latent space.
         ensemble_size: Number of conformations to sample per forward pass.

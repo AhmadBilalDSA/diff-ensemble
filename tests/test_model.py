@@ -141,3 +141,115 @@ class TestDecoder:
 
         with pytest.raises(ValueError, match="Expected z shape"):
             decoder.apply({"params": params}, jnp.ones((16,)))  # Missing ensemble dim
+
+
+# ---------------------------------------------------------------------------
+# build_backbone_coords — geometric correctness against known conformations
+# ---------------------------------------------------------------------------
+
+
+def _dihedral(p0, p1, p2, p3):
+    """Signed dihedral ∠(p0, p1, p2, p3) in degrees (IUPAC convention)."""
+    b0 = p0 - p1
+    b1 = p2 - p1
+    b2 = p3 - p2
+    b1 = b1 / np.linalg.norm(b1)
+    v = b0 - np.dot(b0, b1) * b1
+    w = b2 - np.dot(b2, b1) * b1
+    return float(np.degrees(np.arctan2(np.dot(np.cross(b1, v), w), np.dot(v, w))))
+
+
+def _bond_angle(a, b, c):
+    """Bond angle ∠(a, b, c) in degrees."""
+    v1, v2 = a - b, c - b
+    cos = np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
+    return float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))))
+
+
+def _build_uniform(phi_deg, psi_deg, n_res):
+    """Build a single chain with identical (φ, ψ) at every residue."""
+    torsions = np.tile([[np.radians(phi_deg), np.radians(psi_deg)]], (n_res, 1))
+    return np.asarray(build_backbone_coords(jnp.array(torsions)[None]))[0]
+
+
+class TestBackboneGeometry:
+    """The torsions that go in must be the torsions measured back out.
+
+    Regression guard for the dihedral→atom assignment.  An off-by-one in the
+    (ψ, ω, φ) interleaving still yields finite coordinates of the right shape,
+    so only measuring the angles back out of the structure catches it.
+    """
+
+    @pytest.mark.parametrize(
+        "phi_deg, psi_deg",
+        [(-57.0, -47.0), (-139.0, 135.0), (-75.0, 145.0), (-120.0, 60.0)],
+    )
+    def test_torsions_are_recovered_from_coordinates(self, phi_deg, psi_deg):
+        n_res = 8
+        coords = _build_uniform(phi_deg, psi_deg, n_res)
+
+        for i in range(1, n_res):
+            phi = _dihedral(coords[3 * i - 1], coords[3 * i], coords[3 * i + 1], coords[3 * i + 2])
+            assert phi == pytest.approx(phi_deg, abs=0.5), f"φ wrong at residue {i}"
+
+        for i in range(n_res - 1):
+            psi = _dihedral(coords[3 * i], coords[3 * i + 1], coords[3 * i + 2], coords[3 * i + 3])
+            assert psi == pytest.approx(psi_deg, abs=0.5), f"ψ wrong at residue {i}"
+
+    def test_peptide_bond_is_trans(self):
+        """ω must stay fixed at 180° regardless of the predicted φ/ψ."""
+        n_res = 8
+        coords = _build_uniform(-63.0, 112.0, n_res)
+        for i in range(n_res - 1):
+            omega = _dihedral(
+                coords[3 * i + 1], coords[3 * i + 2], coords[3 * i + 3], coords[3 * i + 4]
+            )
+            assert abs(omega) == pytest.approx(180.0, abs=0.5), f"ω not trans at residue {i}"
+
+    def test_bond_lengths_and_angles_are_ideal(self):
+        """Every residue, including the first, uses the idealised geometry."""
+        n_res = 6
+        coords = _build_uniform(-57.0, -47.0, n_res)
+
+        for i in range(n_res):
+            n_atom, ca, c = coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]
+            assert np.linalg.norm(ca - n_atom) == pytest.approx(1.458, abs=1e-3)
+            assert np.linalg.norm(c - ca) == pytest.approx(1.525, abs=1e-3)
+            assert _bond_angle(n_atom, ca, c) == pytest.approx(111.2, abs=0.1)
+
+        for i in range(n_res - 1):
+            c, n_next = coords[3 * i + 2], coords[3 * i + 3]
+            assert np.linalg.norm(n_next - c) == pytest.approx(1.329, abs=1e-3)
+
+    def test_consecutive_ca_distance(self):
+        """Cα(i)–Cα(i+1) is 3.80 Å across a trans peptide bond."""
+        coords = _build_uniform(-139.0, 135.0, 8)
+        ca = coords[1::3]
+        dists = np.linalg.norm(np.diff(ca, axis=0), axis=-1)
+        assert np.allclose(dists, 3.80, atol=0.01), f"Cα–Cα distances: {dists}"
+
+    @pytest.mark.parametrize(
+        "name, phi_deg, psi_deg, rise",
+        [
+            ("alpha helix", -57.0, -47.0, 1.5),
+            ("beta strand", -139.0, 135.0, 3.4),
+            ("polyproline II", -75.0, 145.0, 3.1),
+        ],
+    )
+    def test_secondary_structure_rise_per_residue(self, name, phi_deg, psi_deg, rise):
+        """Canonical (φ, ψ) must reproduce the textbook axial rise per residue."""
+        n_res = 30
+        ca = _build_uniform(phi_deg, psi_deg, n_res)[1::3]
+        axis = ca[-1] - ca[0]
+        axis = axis / np.linalg.norm(axis)
+        projection = ca @ axis
+        observed = (projection[-1] - projection[0]) / (n_res - 1)
+        assert observed == pytest.approx(rise, abs=0.15), (
+            f"{name}: rise {observed:.2f} Å/residue, expected ≈{rise} Å/residue"
+        )
+
+
+def test_single_residue_raises_clear_error():
+    """seq_len < 2 must raise a clear message, not an IndexError from the NeRF kernel."""
+    with pytest.raises(ValueError, match="at least 2 residues"):
+        build_backbone_coords(jnp.zeros((2, 1, 2)))

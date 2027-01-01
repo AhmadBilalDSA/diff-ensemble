@@ -74,3 +74,30 @@ def test_save_ensemble_to_pdb_mismatched_res_names(tmp_path):
     short_names = ["ALA"] * 5
     with pytest.raises(ValueError, match="Length of res_names"):
         save_ensemble_to_pdb(coords, file_path, res_names=short_names)
+
+
+def test_save_ensemble_rejects_non_backbone_atom_count(tmp_path):
+    """An atom count that is not a multiple of 3 must raise, not silently truncate."""
+    coords = np.zeros((2, 11, 3))  # 11 atoms: not a whole number of N-CA-C residues
+    with pytest.raises(ValueError, match="multiple of 3"):
+        save_ensemble_to_pdb(coords, str(tmp_path / "bad.pdb"))
+
+
+def test_save_ensemble_rejects_wrong_dimensionality(tmp_path):
+    """A 2-D coordinate array must raise a clear error."""
+    coords = np.zeros((9, 3))  # missing the ensemble dimension
+    with pytest.raises(ValueError, match="Expected coords shape"):
+        save_ensemble_to_pdb(coords, str(tmp_path / "bad.pdb"))
+
+
+def test_save_ensemble_accepts_jax_arrays(tmp_path):
+    """Coordinates straight out of the model (JAX arrays) must round-trip."""
+    import jax.numpy as jnp
+
+    coords = jnp.asarray(np.random.rand(2, 9, 3).astype(np.float32))
+    file_path = str(tmp_path / "jax.pdb")
+    save_ensemble_to_pdb(coords, file_path)
+
+    stack = pdb.PDBFile.read(file_path).get_structure()
+    assert stack.coord.shape == (2, 9, 3)
+    assert np.allclose(stack.coord, np.asarray(coords), atol=1e-3)
