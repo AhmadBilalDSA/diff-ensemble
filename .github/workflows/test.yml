@@ -54,6 +54,23 @@ jobs:
           numpy-version: "2.2.6"
         - jax-version: "0.4.20"
           numpy-version: "2.3.5"
+
+        # macOS is limited to the oldest and newest supported combinations.
+        # GitHub grants far fewer concurrent macOS runners than Linux or
+        # Windows, so requesting seven at once leaves the surplus queued and
+        # some are eventually cancelled without executing a single step. What
+        # macOS coverage actually adds -- arm64 wheels, the Accelerate BLAS, a
+        # case-insensitive filesystem -- does not vary across Python or NumPy
+        # versions, so two cells cover it. Version-specific problems, such as
+        # the NumPy 2.2.6 type stubs, are platform-independent and remain
+        # covered on Linux and Windows.
+        - os: macos-latest
+          python-version: "3.12"
+        - os: macos-latest
+          python-version: "3.13"
+        - os: macos-latest
+          python-version: "3.11"
+          jax-version: "latest"
         jax-version:
         - 0.4.20
         - latest

@@ -96,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI now generates a coverage report, so the Codecov badge reflects real data. Previously
   `pytest` ran without `--cov` and the upload step had nothing to send.
 - CI no longer tests NumPy 2.2.6 on Python 3.14, a combination NumPy does not support.
+- The CI matrix runs macOS on the oldest and newest supported combinations only, reducing
+  the test matrix from 20 jobs to 15. GitHub grants far fewer concurrent macOS runners than
+  Linux or Windows, so requesting seven at once left the surplus queued and some were
+  cancelled without executing a step. Every NumPy, Python and JAX version is still covered
+  on at least two operating systems.
 - Every CI job now sets `timeout-minutes` (20 for the test matrix, 15 for docs and publish).
   GitHub's default is 6 hours, so a hung job previously burned wall-clock while reporting
   nothing useful. Note this bounds execution only: queue time is not counted against it.
