@@ -8,7 +8,7 @@ nb.cells.append(
 
 Use a Variational Autoencoder (VAE) to predict structural ensembles constrained by physical data.
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/elkins/diff-ensemble/blob/main/examples/quickstart_ensemble.ipynb)"""
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/elkins-lab/diff-ensemble/blob/main/examples/quickstart_ensemble.ipynb)"""
     )
 )
 

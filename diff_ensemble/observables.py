@@ -68,7 +68,7 @@ def get_ensemble_rdc(
     raise NotImplementedError(
         "RDC calculation requires the diff_biophys.nmr.rdc kernel, "
         "which is not yet available.  Track progress at "
-        "https://github.com/elkins/diff-ensemble/issues."
+        "https://github.com/elkins-lab/diff-ensemble/issues."
     )
 
 
@@ -98,7 +98,7 @@ def get_ensemble_chemical_shifts(
     raise NotImplementedError(
         "Chemical shift calculation requires the diff_biophys.nmr.shifts kernel, "
         "which is not yet available.  Track progress at "
-        "https://github.com/elkins/diff-ensemble/issues."
+        "https://github.com/elkins-lab/diff-ensemble/issues."
     )
 
 

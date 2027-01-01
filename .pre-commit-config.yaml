@@ -20,6 +20,10 @@ repos:
     rev: v1.15.0
     hooks:
       - id: mypy
+        # Standalone helper scripts (e.g. the figure generator) are not part of
+        # the typed package; mypy ignores pyproject's exclude for files passed
+        # explicitly, so it has to be repeated here.
+        exclude: ^docs/
         additional_dependencies:
           - jax
           - jaxlib

@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   residues and then failed inside Biotite with an unrelated error, or wrote a corrupt file.
   Its type annotation now reflects that it accepts JAX arrays as well as NumPy arrays.
 - `save_ensemble_to_pdb` no longer prints to stdout.
+- Corrected the GitHub organisation in the `NotImplementedError` messages for the NMR
+  observables, and in the "Open in Colab" links (`elkins` → `elkins-lab`); both pointed at a
+  non-existent repository.
+- The README quick-start example referenced `params` before defining it and could not run as
+  written.
 - On Python 3.14, NumPy 2.3.2 or later is now required. Older versions do not support Python 3.14 and can silently overwrite arrays that are still in use, giving wrong results ([numpy/numpy#28681](https://github.com/numpy/numpy/issues/28681)).
 
 ### Added
@@ -35,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   β-strand and polyproline-II rise per residue. These fail against the previous geometry.
 - Real unit tests for the RDC Q-factor metric (zero for perfect agreement, scale invariance,
   monotonicity).
+- PyPI classifiers, keywords and `[project.urls]` metadata.
+- `CITATION.cff`, so the repository can be cited directly.
 
 ### Changed
 - The Sic1 and CASP16 T1200 benchmarks are now explicitly `xfail`-marked targets. They
@@ -42,6 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   happened to fall in, or, for the RDC Q-factor, placeholder data compared against itself —
   which could never fail. The scientific targets are preserved; what is asserted is now only
   what the code actually establishes.
+- README: RDC and chemical-shift prediction are marked as planned rather than available, and
+  the validation section states what the suite actually demonstrates.
+- CI now generates a coverage report, so the Codecov badge reflects real data. Previously
+  `pytest` ran without `--cov` and the upload step had nothing to send.
 - CI no longer tests NumPy 2.2.6 on Python 3.14, a combination NumPy does not support.
 
 ## [0.1.3] - 2026-06-30

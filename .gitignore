@@ -50,3 +50,6 @@ ENV/
 
 # MkDocs build directory
 site/
+
+# macOS
+.DS_Store
