@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+This is a minor-version bump rather than a patch because two changes alter
+results for existing users. Both are corrections of genuine errors, not
+changes of direction, but neither is a safe drop-in upgrade.
+
+### Breaking
+- **Generated structures differ from 0.1.x.** The backbone torsion-to-atom
+  assignment was wrong, so every structure built by `build_backbone_coords` has
+  changed. Existing checkpoints still load, but produce different coordinates;
+  any result derived from 0.1.x geometry should be regenerated. Details under
+  *Fixed* below.
+- **`compute_rg` and `compute_end_to_end_distance` return different values.**
+  They now report `sqrt(<X^2>)` rather than `<X>`, which is the quantity SAXS and
+  polymer theory actually define. The two coincide only for a rigid ensemble and
+  diverge as the ensemble broadens, so reported statistics change for exactly the
+  disordered ensembles this package targets. The per-model arrays are unchanged:
+  `rg_per_model.mean()` recovers the old number.
+
 ### Fixed
 - **Backbone geometry (breaking change to generated structures).** `build_backbone_coords`
   assigned each torsion to the wrong bond: the per-residue dihedrals were interleaved as
