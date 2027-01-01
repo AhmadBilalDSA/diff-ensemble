@@ -1,3 +1,6 @@
+from os import PathLike
+from typing import cast
+
 import biotite.structure as struc
 import biotite.structure.io.pdb as pdb
 import numpy as np
@@ -71,3 +74,30 @@ def save_ensemble_to_pdb(
     pdb_file = pdb.PDBFile()
     pdb_file.set_structure(stack)
     pdb_file.write(file_path)
+
+
+def load_ensemble_from_pdb(file_path: str | PathLike[str]) -> npt.NDArray[np.float32]:
+    """Read a backbone-only PDB into an array of shape (n_models, n_atoms, 3).
+
+    Args:
+        file_path: Path to a single- or multi-model PDB file.
+
+    Returns:
+        Coordinates in angstroms, in model order and N, CA, C order per residue.
+
+    Raises:
+        ValueError: If a model has missing or extra atoms, including side-chain
+            atoms, or the models have different topology.
+    """
+    pdb_file = pdb.PDBFile.read(file_path)
+    models = []
+    for model_number in range(1, pdb_file.get_model_count() + 1):
+        model = cast(struc.AtomArray, pdb_file.get_structure(model=model_number, altloc="all"))
+        residue_starts: np.ndarray = struc.get_residue_starts(model, add_exclusive_stop=True)
+        residue_sizes = np.diff(residue_starts)
+        expected_atoms = ["N", "CA", "C"] * len(residue_sizes)
+        if np.any(residue_sizes != 3) or model.atom_name.tolist() != expected_atoms:
+            raise ValueError(f"PDB model {model_number} must contain only N, CA, C per residue")
+        models.append(model)
+
+    return np.asarray(struc.stack(models).coord, dtype=np.float32)
