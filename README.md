@@ -153,10 +153,10 @@ DiffEnsemble depends on and integrates with:
 ```bibtex
 @software{diff_ensemble,
   author  = {Elkins, George},
-  title   = {DiffEnsemble: Differentiable structural ensemble prediction for IDPs},
-  year    = {2026},
+  title   = {DiffEnsemble: Differentiable structural ensemble prediction for flexible and disordered proteins},
+  year    = {2027},
   url     = {https://github.com/elkins-lab/diff-ensemble},
-  version = {0.1.3}
+  version = {0.2.0}
 }
 ```
 
