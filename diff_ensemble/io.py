@@ -71,3 +71,45 @@ def save_ensemble_to_pdb(
     pdb_file = pdb.PDBFile()
     pdb_file.set_structure(stack)
     pdb_file.write(file_path)
+
+
+def load_saxs(file_path: str, *, q_unit: str) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
+    """
+    Load an experimental SAXS profile from a text file.
+
+    Lines starting with ``#`` and blank lines are skipped. Each data line holds
+    ``q intensity`` or ``q intensity sigma``.
+
+    Args:
+        file_path: Path to the text file.
+        q_unit: Unit of the q column, either ``"1/A"`` or ``"1/nm"``. It is
+            required so that a unit mix-up cannot pass silently.
+
+    Returns:
+        ``(q, intensity, sigma)`` with q in 1/Angstrom. ``sigma`` is ``None``
+        when the file has no error column.
+
+    Raises:
+        ValueError: If ``q_unit`` is not supported, or if a data line does not
+            have 2 or 3 columns.
+    """
+    if q_unit not in ("1/A", "1/nm"):
+        raise ValueError(f"q_unit must be '1/A' or '1/nm', got {q_unit!r}")
+
+    rows = []
+    with open(file_path, encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            values = stripped.split()
+            if len(values) not in (2, 3):
+                raise ValueError(
+                    f"{file_path}:{line_number}: expected 2 or 3 columns, got {len(values)}"
+                )
+            rows.append([float(value) for value in values])
+
+    data = np.array(rows, dtype=float)
+    q = data[:, 0] / 10.0 if q_unit == "1/nm" else data[:, 0]
+    sigma = data[:, 2] if data.shape[1] == 3 else None
+    return q, data[:, 1], sigma

@@ -4,7 +4,11 @@ import biotite.structure.io.pdb as pdb
 import numpy as np
 import pytest
 
-from diff_ensemble.io import save_ensemble_to_pdb
+from diff_ensemble.io import load_saxs, save_ensemble_to_pdb
+
+SIC1_SAXS = os.path.join(os.path.dirname(__file__), "data", "sic1_saxs.dat")
+
+SIC1_SAXS = os.path.join(os.path.dirname(__file__), "data", "sic1_saxs.dat")
 
 
 def test_save_ensemble_to_pdb(tmp_path):
@@ -101,3 +105,48 @@ def test_save_ensemble_accepts_jax_arrays(tmp_path):
     stack = pdb.PDBFile.read(file_path).get_structure()
     assert stack.coord.shape == (2, 9, 3)
     assert np.allclose(stack.coord, np.asarray(coords), atol=1e-3)
+
+
+def test_load_saxs_reads_the_reference_profile_and_skips_comments():
+    q, intensity, sigma = load_saxs(SIC1_SAXS, q_unit="1/A")
+
+    assert q.shape == intensity.shape == (19,)
+    assert q[0] == pytest.approx(0.010)
+    assert intensity[0] == pytest.approx(1.0)
+    assert sigma is None
+
+
+def test_load_saxs_reads_the_error_column_when_present(tmp_path):
+    path = tmp_path / "with_errors.dat"
+    path.write_text("# q I sigma\n0.1 2.0 0.05\n\n0.2 1.0 0.02\n\n", encoding="utf-8")
+
+    q, intensity, sigma = load_saxs(str(path), q_unit="1/A")
+
+    assert q.tolist() == [0.1, 0.2]
+    assert intensity.tolist() == [2.0, 1.0]
+    assert sigma.tolist() == [0.05, 0.02]
+
+
+def test_load_saxs_converts_nanometres_to_angstrom(tmp_path):
+    path = tmp_path / "nm.dat"
+    path.write_text("1.0 5.0\n2.0 4.0\n", encoding="utf-8")
+
+    q, _, _ = load_saxs(str(path), q_unit="1/nm")
+
+    assert q.tolist() == pytest.approx([0.1, 0.2])
+
+
+def test_load_saxs_requires_a_known_q_unit():
+    with pytest.raises(TypeError):
+        load_saxs(SIC1_SAXS)
+
+    with pytest.raises(ValueError, match="q_unit must be"):
+        load_saxs(SIC1_SAXS, q_unit="A")
+
+
+def test_load_saxs_rejects_lines_without_two_or_three_columns(tmp_path):
+    path = tmp_path / "bad.dat"
+    path.write_text("0.1 2.0\n0.2\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="bad.dat:2: expected 2 or 3 columns, got 1"):
+        load_saxs(str(path), q_unit="1/A")

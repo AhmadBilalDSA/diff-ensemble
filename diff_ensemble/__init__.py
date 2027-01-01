@@ -10,7 +10,7 @@ Public API
 """
 
 from diff_ensemble.ensemble import EnsemblePredictor
-from diff_ensemble.io import save_ensemble_to_pdb
+from diff_ensemble.io import load_saxs, save_ensemble_to_pdb
 from diff_ensemble.model import EnsembleVAE, build_backbone_coords
 from diff_ensemble.observables import (
     biophysical_loss,
@@ -28,6 +28,7 @@ __all__ = [
     "EnsemblePredictor",
     # I/O
     "save_ensemble_to_pdb",
+    "load_saxs",
     # Observables
     "get_ensemble_saxs",
     "get_ensemble_rdc",
