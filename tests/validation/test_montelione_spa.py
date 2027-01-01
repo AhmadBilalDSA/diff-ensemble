@@ -86,9 +86,12 @@ def test_spa_ensemble_is_well_formed():
     assert np.all(np.isfinite(np.asarray(coords)))
 
     center = jnp.mean(coords, axis=1, keepdims=True)
-    rg_per_model = jnp.sqrt(jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1))
-    print(f"Untrained SpA (T1200) Rg: {float(jnp.mean(rg_per_model)):.2f} A")
-    assert float(jnp.mean(rg_per_model)) > 0.0
+    rg_sq_per_model = jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1)
+    rg_per_model = jnp.sqrt(rg_sq_per_model)
+    # Report sqrt(<Rg^2>), the SAXS-comparable ensemble average.
+    rms_rg = float(jnp.sqrt(jnp.mean(rg_sq_per_model)))
+    print(f"Untrained SpA (T1200) Rg: {rms_rg:.2f} A")
+    assert rms_rg > 0.0
     assert float(jnp.std(rg_per_model)) > 0.1, "Ensemble shows no conformational spread"
 
 

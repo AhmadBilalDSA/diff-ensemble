@@ -22,12 +22,16 @@ def save_ensemble_to_pdb(
             count is not a multiple of 3, or if ``res_names`` has the wrong
             length.
     """
-    coords = np.asarray(coords)
+    # Annotated as a plain ndarray: np.asarray infers a precise shape type that
+    # older NumPy stubs reject when assigned to Biotite's coord attribute.
+    coord_array: np.ndarray = np.asarray(coords)
 
-    if coords.ndim != 3 or coords.shape[-1] != 3:
-        raise ValueError(f"Expected coords shape (ensemble_size, n_atoms, 3), got {coords.shape}")
+    if coord_array.ndim != 3 or coord_array.shape[-1] != 3:
+        raise ValueError(
+            f"Expected coords shape (ensemble_size, n_atoms, 3), got {coord_array.shape}"
+        )
 
-    ensemble_size, n_atoms, _ = coords.shape
+    ensemble_size, n_atoms, _ = coord_array.shape
 
     if n_atoms % 3 != 0:
         raise ValueError(
@@ -54,7 +58,7 @@ def save_ensemble_to_pdb(
 
     # Build biotite AtomArrayStack
     stack: struc.AtomArrayStack = struc.AtomArrayStack(ensemble_size, n_atoms)
-    stack.coord = coords
+    stack.coord = coord_array
 
     # Fill in metadata for the first model (metadata is shared in the stack)
     stack.chain_id = np.array(["A"] * n_atoms)  # type: ignore[assignment]

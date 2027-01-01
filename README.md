@@ -56,11 +56,11 @@ download. Contributions and benchmark data are very welcome.
 What the test suite establishes today, on an **untrained** model:
 - **Geometric correctness**: generated backbones reproduce the canonical α-helix, β-strand and polyproline-II rise per residue; φ/ψ measured back out of the Cartesian coordinates match the values that went in; Cα–Cα spacing is 3.80 Å across the *trans* peptide bond.
 - **Polymer Physics**: the VAE prior follows Flory-like scaling, $R_g \propto N^{\nu}$ with $\nu \approx 0.56$ (ideal good-solvent value: 0.588).
-- **Internal consistency**: $R_g$ from the coordinates agrees with $R_g$ from a Guinier fit of the computed SAXS profile, and the Kratky profile shows the expected disorder signature.
+- **Internal consistency**: the ensemble $\sqrt{\langle R_g^2 \rangle}$ computed from coordinates agrees with a Guinier fit of the computed SAXS profile, converging on it as $q \to 0$, and the Kratky profile shows the expected disorder signature.
 
 Benchmarks that require a **trained** model are present as explicitly
 `xfail`-marked targets rather than passing assertions, so the gap is visible:
-- **Sic1** (Forman-Kay Group, *JACS 2020*): experimental $R_g \approx 30.5$ Å. The untrained prior gives ≈18.5 Å.
+- **Sic1** (Forman-Kay Group, *JACS 2020*): experimental $R_g \approx 30.5$ Å. The untrained prior gives ≈19.7 Å.
 - **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002, blocked on the RDC kernel.
 
 ---

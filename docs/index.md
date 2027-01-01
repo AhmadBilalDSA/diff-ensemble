@@ -51,7 +51,8 @@ DiffEnsemble is **alpha** software and an active research project.
 | Pretrained weights | Not yet published; train on your own data |
 
 The test suite verifies that generated backbones reproduce canonical secondary
-structure geometry, that the prior obeys Flory-like scaling, and that $R_g$ from
-coordinates agrees with a Guinier fit of the computed SAXS profile. Benchmarks
+structure geometry, that the prior obeys Flory-like scaling, and that the ensemble
+$\sqrt{\langle R_g^2 \rangle}$ from coordinates agrees with a Guinier fit of the
+computed SAXS profile. Benchmarks
 that need a trained model (Sic1 $R_g$, CASP16 T1200 RDC Q-factors) are tracked as
 explicit `xfail` targets rather than passing assertions.

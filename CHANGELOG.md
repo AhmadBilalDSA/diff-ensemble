@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first residue's seed coordinates used a 1.317 Å Cα–C bond and a 114.3° ∠(N, Cα, C),
   instead of the idealised 1.525 Å and 111.2° used for every other residue. Residue 0 is now
   placed analytically from the same geometry constants as the rest of the chain.
+- **`EnsemblePredictor.compute_rg` now returns the root-mean-square radius of gyration,
+  sqrt(<Rg²>), instead of the mean of the per-model Rg.** sqrt(<Rg²>) is what a scattering
+  experiment reports: the ensemble intensity is the population-weighted sum of the
+  per-conformer intensities and the Guinier expansion is linear in Rg², so a Guinier fit
+  recovers the mean *square*. The two differ by the conformational spread (Jensen's
+  inequality), so the gap is widest for exactly the disordered ensembles this package
+  targets. The per-model array is still returned, so `rg_per_model.mean()` recovers the old
+  value. The validation helpers and the README figure use the same definition.
+- `save_ensemble_to_pdb` failed `mypy` under NumPy 2.2.6 stubs: `np.asarray` narrows the
+  parameter to a precise shape type that those stubs reject when assigned to Biotite's
+  `coord` attribute. The conversion now binds a separately annotated local.
 - `build_backbone_coords` raises a clear `ValueError` for `seq_len < 2` instead of failing
   with an `IndexError` from inside the NeRF kernel.
 - `save_ensemble_to_pdb` now raises `ValueError` for a non-3-D coordinate array or an atom

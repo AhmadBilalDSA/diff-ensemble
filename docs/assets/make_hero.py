@@ -58,9 +58,11 @@ def principal_plane(xyz):
     return c @ vt[:2].T
 
 
-def rg_of(coords):
+def rms_rg_of(coords):
+    """Ensemble root-mean-square Rg, sqrt(<Rg^2>) - the SAXS-comparable average."""
     centre = coords.mean(axis=1, keepdims=True)
-    return np.sqrt(np.mean(np.sum((coords - centre) ** 2, axis=-1), axis=1))
+    rg_sq = np.mean(np.sum((coords - centre) ** 2, axis=-1), axis=1)
+    return float(np.sqrt(np.mean(rg_sq)))
 
 
 fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.6))
@@ -147,7 +149,7 @@ for n in lengths:
     r = jax.random.PRNGKey(42)
     p = m.init(r, jnp.ones((1, n, 4)), r)["params"]
     t, _, _ = m.apply({"params": p}, jnp.ones((1, n, 4)), r)
-    rgs.append(float(np.mean(rg_of(np.asarray(m.generate_coordinates(t))))))
+    rgs.append(rms_rg_of(np.asarray(m.generate_coordinates(t))))
 rgs = np.array(rgs)
 
 nu, logk = np.polyfit(np.log(lengths), np.log(rgs), 1)
@@ -166,7 +168,7 @@ ax.scatter(lengths, rgs, s=46, color=S1, zorder=4, linewidths=1.6, edgecolors=SU
 ax.set_xscale("log")
 ax.set_yscale("log")
 ax.set_xlabel("Chain length N (residues)")
-ax.set_ylabel("R$_g$ (\u00c5)")
+ax.set_ylabel("$\\sqrt{\\langle R_g^2 \\rangle}$  (\u00c5)")
 recessive(ax, grid_axis="both")
 ax.set_xticks(lengths)
 ax.set_xticklabels([str(n) for n in lengths])
@@ -195,7 +197,7 @@ ax.text(
 panel_heading(
     ax,
     "Polymer scaling of the generated prior",
-    "Ensemble-averaged radius of gyration vs chain length",
+    "Root-mean-square radius of gyration vs chain length",
 )
 
 out = "docs/assets/hero.png"

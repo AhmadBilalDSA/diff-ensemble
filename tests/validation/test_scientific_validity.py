@@ -36,11 +36,15 @@ def _load_sic1_saxs() -> tuple:
 
 
 def _compute_rg(coords: jnp.ndarray) -> float:
-    """Return the ensemble-averaged Rg (Å) for ``(M, N, 3)`` coords."""
+    """Return the ensemble root-mean-square Rg (Å) for ``(M, N, 3)`` coords.
+
+    This is sqrt(<Rg²>), the quantity a Guinier fit of the ensemble-averaged
+    SAXS intensity recovers — not the mean of the per-model Rg.
+    """
     center = jnp.mean(coords, axis=1, keepdims=True)
     sq_dist = jnp.sum((coords - center) ** 2, axis=-1)
-    rg_per_model = jnp.sqrt(jnp.mean(sq_dist, axis=1))
-    return float(jnp.mean(rg_per_model))
+    rg_sq_per_model = jnp.mean(sq_dist, axis=1)
+    return float(jnp.sqrt(jnp.mean(rg_sq_per_model)))
 
 
 # ---------------------------------------------------------------------------
@@ -115,7 +119,7 @@ def test_untrained_sic1_ensemble_is_well_formed():
     strict=False,
     reason=(
         "Reproducing the experimental Sic1 Rg requires a model trained against the "
-        "reference SAXS data. The untrained prior is more compact (~18.5 Å) than the "
+        "reference SAXS data. The untrained prior is more compact (~19.7 Å) than the "
         "experimental ensemble because it samples phi/psi broadly around zero with no "
         "excluded-volume term. Tracks the real target rather than asserting a range "
         "the untrained prior happens to fall in."
@@ -177,8 +181,59 @@ def test_guinier_consistency():
     guinier_rg = np.sqrt(-3 * slope)
 
     print(f"Direct Rg: {direct_rg:.3f} Å, Guinier Rg: {guinier_rg:.3f} Å")
-    # They should match within a few percent
+    # They should match within a few percent. Exact agreement is not expected at
+    # finite q: for a polydisperse ensemble ln<exp(-q²Rg²/3)> carries a positive
+    # q⁴ curvature term, which biases the fitted slope low over any finite
+    # window. See test_guinier_converges_to_rms_rg for the q → 0 limit.
     assert np.isclose(direct_rg, guinier_rg, rtol=0.05)
+
+
+def test_guinier_converges_to_rms_rg():
+    r"""The q → 0 Guinier limit recovers sqrt(<Rg²>), not <Rg>.
+
+    This is why :meth:`EnsemblePredictor.compute_rg` returns the
+    root-mean-square Rg. The ensemble intensity is the population-weighted sum
+    of per-conformer intensities, and the Guinier expansion is linear in
+    :math:`R_g^2`, so the slope measures :math:`\langle R_g^2 \rangle`.
+
+    Over a wide window the fitted value sits *below* sqrt(<Rg²>) and can land
+    near <Rg> by coincidence; the two are told apart only by shrinking the fit
+    window, where the fit converges on sqrt(<Rg²>) and away from <Rg>.
+    """
+    from scipy.stats import linregress
+
+    from diff_ensemble.observables import get_ensemble_saxs
+
+    seq_len = 100
+    model = EnsembleVAE(seq_len=seq_len, latent_dim=16, ensemble_size=50)
+    rng = jax.random.PRNGKey(7)
+    params = model.init(rng, jnp.ones((1, seq_len, 4)), rng)["params"]  # type: ignore[index]
+    torsions, _, _ = model.apply({"params": params}, jnp.ones((1, seq_len, 4)), rng)  # type: ignore[misc]
+    coords = model.generate_coordinates(torsions)
+
+    center = jnp.mean(coords, axis=1, keepdims=True)
+    rg_sq = jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1)
+    rms_rg = float(jnp.sqrt(jnp.mean(rg_sq)))
+    mean_rg = float(jnp.mean(jnp.sqrt(rg_sq)))
+
+    # The two definitions must actually differ, or the test proves nothing.
+    assert rms_rg > mean_rg, "Ensemble is monodisperse; cannot distinguish the definitions"
+
+    def guinier_rg(q_rg_limit: float) -> float:
+        q = jnp.linspace(1e-4, q_rg_limit / rms_rg, 60)
+        intensities = get_ensemble_saxs(coords, q, jnp.ones((seq_len * 3, len(q))))
+        slope = linregress(np.square(q), np.log(intensities)).slope
+        return float(np.sqrt(-3 * slope))
+
+    wide, narrow = guinier_rg(1.0), guinier_rg(0.3)
+    print(f"<Rg>={mean_rg:.3f}  sqrt(<Rg²>)={rms_rg:.3f}  Guinier: {wide:.3f} → {narrow:.3f}")
+
+    # Narrowing the window must move the fit toward sqrt(<Rg²>)...
+    assert abs(narrow - rms_rg) < abs(wide - rms_rg)
+    # ...converge on it...
+    assert narrow == pytest.approx(rms_rg, rel=0.02)
+    # ...and land closer to it than to the plain mean.
+    assert abs(narrow - rms_rg) < abs(narrow - mean_rg)
 
 
 def test_kratky_disorder_signature():
