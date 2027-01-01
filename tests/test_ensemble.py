@@ -2,6 +2,7 @@
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import pytest
 
 from diff_ensemble.ensemble import EnsemblePredictor
@@ -108,6 +109,53 @@ class TestComputeRg:
         weights = jnp.zeros(ENSEMBLE_SIZE).at[target].set(1.0)
         avg_rg, _ = predictor.compute_rg(coords, weights=weights)
         assert float(avg_rg) == pytest.approx(float(rg_per_model[target]), rel=1e-5)
+
+    def test_returns_root_mean_square_not_mean(self, predictor_setup):
+        r"""The ensemble value must be sqrt(<Rg²>), not <Rg>.
+
+        A scattering experiment reports sqrt(<Rg²>): the Guinier expansion is
+        linear in Rg², so a fit of the ensemble-averaged intensity recovers the
+        mean *square*. The two differ by exactly the conformational spread,
+        which is widest for the disordered ensembles this package targets.
+        """
+        predictor, _, _ = predictor_setup
+        # Two conformers with exactly Rg = 3 and Rg = 4 Å. Placing two atoms at
+        # ±r about the origin gives Rg = r.
+        coords = jnp.array(
+            [
+                [[-3.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+                [[0.0, -4.0, 0.0], [0.0, 4.0, 0.0]],
+            ]
+        )
+        rms_rg, rg_per_model = predictor.compute_rg(coords)
+
+        assert np.asarray(rg_per_model) == pytest.approx([3.0, 4.0], rel=1e-5)
+        # sqrt((9 + 16) / 2) = 3.53553..., which is NOT the mean 3.5
+        assert float(rms_rg) == pytest.approx(3.5355339, rel=1e-5)
+        assert float(rms_rg) != pytest.approx(3.5, rel=1e-4)
+
+    def test_rms_rg_exceeds_mean_rg_for_spread_ensemble(self, predictor_setup):
+        """Jensen's inequality: sqrt(<Rg²>) >= <Rg>, strict when Rg varies."""
+        predictor, features, rng = predictor_setup
+        coords = predictor.predict(features, rng)
+        rms_rg, rg_per_model = predictor.compute_rg(coords)
+
+        assert float(jnp.std(rg_per_model)) > 0.0, "Need a spread ensemble for this test"
+        assert float(rms_rg) > float(jnp.mean(rg_per_model))
+
+    def test_weighted_rms_uses_squared_average(self, predictor_setup):
+        """Non-uniform weights average Rg², not Rg."""
+        predictor, _, _ = predictor_setup
+        coords = jnp.array(
+            [
+                [[-3.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+                [[0.0, -4.0, 0.0], [0.0, 4.0, 0.0]],
+            ]
+        )
+        weights = jnp.array([0.25, 0.75])
+        rms_rg, _ = predictor.compute_rg(coords, weights=weights)
+        # sqrt(0.25*9 + 0.75*16) = sqrt(14.25)
+        assert float(rms_rg) == pytest.approx(float(jnp.sqrt(14.25)), rel=1e-5)
 
 
 # ---------------------------------------------------------------------------

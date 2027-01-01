@@ -8,9 +8,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Backbone geometry (breaking change to generated structures).** `build_backbone_coords`
+  assigned each torsion to the wrong bond: the per-residue dihedrals were interleaved as
+  `(ω, φ, ψ)` and offset by one atom, so ω (fixed at π) was applied where ψ belonged, φ where
+  ω belonged, and ψ where φ belonged. Structures were therefore built with a non-planar
+  peptide bond and permuted φ/ψ, and coordinates did not correspond to the torsions the VAE
+  predicted. Dihedrals are now assigned as `(ψ_i, ω_i, φ_{i+1})` per IUPAC convention.
+  Asking for an α-helix now yields an α-helix. Any saved checkpoint will produce different
+  (and different-sized) ensembles than before.
+- The first residue's seed coordinates used a 1.317 Å Cα–C bond and a 114.3° ∠(N, Cα, C),
+  instead of the idealised 1.525 Å and 111.2° used for every other residue. Residue 0 is now
+  placed analytically from the same geometry constants as the rest of the chain.
+- **`EnsemblePredictor.compute_rg` now returns the root-mean-square radius of gyration,
+  sqrt(<Rg²>), instead of the mean of the per-model Rg.** sqrt(<Rg²>) is what a scattering
+  experiment reports: the ensemble intensity is the population-weighted sum of the
+  per-conformer intensities and the Guinier expansion is linear in Rg², so a Guinier fit
+  recovers the mean *square*. The two differ by the conformational spread (Jensen's
+  inequality), so the gap is widest for exactly the disordered ensembles this package
+  targets. The per-model array is still returned, so `rg_per_model.mean()` recovers the old
+  value. The validation helpers and the README figure use the same definition.
+- `save_ensemble_to_pdb` failed `mypy` under NumPy 2.2.6 stubs: `np.asarray` narrows the
+  parameter to a precise shape type that those stubs reject when assigned to Biotite's
+  `coord` attribute. The conversion now binds a separately annotated local.
+- `build_backbone_coords` raises a clear `ValueError` for `seq_len < 2` instead of failing
+  with an `IndexError` from inside the NeRF kernel.
+- `save_ensemble_to_pdb` now raises `ValueError` for a non-3-D coordinate array or an atom
+  count that is not a multiple of 3. Previously such input was silently truncated to whole
+  residues and then failed inside Biotite with an unrelated error, or wrote a corrupt file.
+  Its type annotation now reflects that it accepts JAX arrays as well as NumPy arrays.
+- `save_ensemble_to_pdb` no longer prints to stdout.
+- Corrected the GitHub organisation in the `NotImplementedError` messages for the NMR
+  observables, and in the "Open in Colab" links (`elkins` → `elkins-lab`); both pointed at a
+  non-existent repository.
+- The README quick-start example referenced `params` before defining it and could not run as
+  written.
 - On Python 3.14, NumPy 2.3.2 or later is now required. Older versions do not support Python 3.14 and can silently overwrite arrays that are still in use, giving wrong results ([numpy/numpy#28681](https://github.com/numpy/numpy/issues/28681)).
 
+### Added
+- Geometry regression tests asserting that φ/ψ measured back out of the generated Cartesian
+  coordinates match the torsions that went in, that ω stays *trans*, that bond lengths and
+  angles are ideal, and that canonical (φ, ψ) values reproduce the textbook α-helix,
+  β-strand and polyproline-II rise per residue. These fail against the previous geometry.
+- Real unit tests for the RDC Q-factor metric (zero for perfect agreement, scale invariance,
+  monotonicity).
+- PyPI classifiers, keywords and `[project.urls]` metadata.
+- `CITATION.cff`, so the repository can be cited directly.
+
 ### Changed
+- The Sic1 and CASP16 T1200 benchmarks are now explicitly `xfail`-marked targets. They
+  previously ran against an untrained model and asserted either a range the untrained prior
+  happened to fall in, or, for the RDC Q-factor, placeholder data compared against itself —
+  which could never fail. The scientific targets are preserved; what is asserted is now only
+  what the code actually establishes.
+- README: RDC and chemical-shift prediction are marked as planned rather than available, and
+  the validation section states what the suite actually demonstrates.
+- CI now generates a coverage report, so the Codecov badge reflects real data. Previously
+  `pytest` ran without `--cov` and the upload step had nothing to send.
 - CI no longer tests NumPy 2.2.6 on Python 3.14, a combination NumPy does not support.
 
 ## [0.1.3] - 2026-06-30

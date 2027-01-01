@@ -36,11 +36,15 @@ def _load_sic1_saxs() -> tuple:
 
 
 def _compute_rg(coords: jnp.ndarray) -> float:
-    """Return the ensemble-averaged Rg (Å) for ``(M, N, 3)`` coords."""
+    """Return the ensemble root-mean-square Rg (Å) for ``(M, N, 3)`` coords.
+
+    This is sqrt(<Rg²>), the quantity a Guinier fit of the ensemble-averaged
+    SAXS intensity recovers — not the mean of the per-model Rg.
+    """
     center = jnp.mean(coords, axis=1, keepdims=True)
     sq_dist = jnp.sum((coords - center) ** 2, axis=-1)
-    rg_per_model = jnp.sqrt(jnp.mean(sq_dist, axis=1))
-    return float(jnp.mean(rg_per_model))
+    rg_sq_per_model = jnp.mean(sq_dist, axis=1)
+    return float(jnp.sqrt(jnp.mean(rg_sq_per_model)))
 
 
 # ---------------------------------------------------------------------------
@@ -75,16 +79,11 @@ def test_polymer_scaling():
     assert 0.35 < slope < 0.75, f"Flory exponent {slope:.3f} outside physical range [0.35, 0.75]"
 
 
-def test_sic1_validation():
-    """Validate DiffEnsemble against the published Sic1 Rg (~30.5 Å).
+def test_sic1_reference_data_integrity():
+    """The bundled Sic1 SAXS reference profile is loadable and well-formed.
 
     Reference: Gomes et al., JACS 2020.
-    Sic1 is 90 residues; experimental Rg ≈ 30.5 Å from SAXS.
-
-    Also verifies that the bundled reference SAXS data is loadable and has the
-    expected q-range coverage.
     """
-    # --- Load and inspect the reference SAXS data -------------------------
     q_values, intensities = _load_sic1_saxs()
     assert len(q_values) > 0, "sic1_saxs.dat must be non-empty"
     assert q_values[0] < 0.05, "Data should start in the Guinier region (q < 0.05 Å⁻¹)"
@@ -92,7 +91,46 @@ def test_sic1_validation():
     # The profile should be monotonically decreasing (for a disordered protein)
     assert np.all(np.diff(intensities) < 0), "SAXS profile should be monotonically decreasing"
 
-    # --- Generate ensemble from a randomly initialised model ---------------
+
+def test_untrained_sic1_ensemble_is_well_formed():
+    """An untrained 90-residue ensemble yields finite, non-degenerate geometry.
+
+    This is a smoke test of the generative path at Sic1's chain length.  It
+    deliberately makes no claim about agreement with experiment — see
+    :func:`test_sic1_rg_matches_experiment` for that.
+    """
+    seq_len = 90
+    model = EnsembleVAE(seq_len=seq_len, latent_dim=32, ensemble_size=100)
+    rng = jax.random.PRNGKey(0)
+    params = model.init(rng, jnp.ones((1, seq_len, 4)), rng)["params"]  # type: ignore[index]
+    torsions, _, _ = model.apply({"params": params}, jnp.ones((1, seq_len, 4)), rng)  # type: ignore[misc]
+    coords = model.generate_coordinates(torsions)
+
+    assert np.all(np.isfinite(np.asarray(coords))), "Coordinates must be finite"
+    avg_rg = _compute_rg(coords)
+    assert avg_rg > 0.0
+    # The ensemble must actually be an ensemble, not 100 copies of one structure.
+    center = jnp.mean(coords, axis=1, keepdims=True)
+    rg_per_model = jnp.sqrt(jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1))
+    assert float(jnp.std(rg_per_model)) > 0.1, "Ensemble shows no conformational spread"
+
+
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "Reproducing the experimental Sic1 Rg requires a model trained against the "
+        "reference SAXS data. The untrained prior is more compact (~19.7 Å) than the "
+        "experimental ensemble because it samples phi/psi broadly around zero with no "
+        "excluded-volume term. Tracks the real target rather than asserting a range "
+        "the untrained prior happens to fall in."
+    ),
+)
+def test_sic1_rg_matches_experiment():
+    """Benchmark: predicted Sic1 Rg should match the published ~30.5 Å.
+
+    Reference: Gomes et al., JACS 2020. Sic1 is 90 residues; experimental
+    Rg ≈ 30.5 Å from SAXS.
+    """
     seq_len = 90
     model = EnsembleVAE(seq_len=seq_len, latent_dim=32, ensemble_size=100)
     rng = jax.random.PRNGKey(0)
@@ -102,10 +140,7 @@ def test_sic1_validation():
 
     avg_rg = _compute_rg(coords)
     print(f"Predicted Sic1 Rg: {avg_rg:.2f} Å  (experimental: ~30.5 Å)")
-
-    # A random coil of 90 residues has Rg between ~20 and 40 Å;
-    # a trained model should converge to ~30.5 Å.
-    assert 20.0 < avg_rg < 40.0, f"Predicted Rg {avg_rg:.1f} Å is outside physical range [20, 40]"
+    assert 28.0 < avg_rg < 33.0, f"Predicted Rg {avg_rg:.1f} Å does not match experiment (~30.5 Å)"
 
 
 def test_guinier_consistency():
@@ -146,8 +181,59 @@ def test_guinier_consistency():
     guinier_rg = np.sqrt(-3 * slope)
 
     print(f"Direct Rg: {direct_rg:.3f} Å, Guinier Rg: {guinier_rg:.3f} Å")
-    # They should match within a few percent
+    # They should match within a few percent. Exact agreement is not expected at
+    # finite q: for a polydisperse ensemble ln<exp(-q²Rg²/3)> carries a positive
+    # q⁴ curvature term, which biases the fitted slope low over any finite
+    # window. See test_guinier_converges_to_rms_rg for the q → 0 limit.
     assert np.isclose(direct_rg, guinier_rg, rtol=0.05)
+
+
+def test_guinier_converges_to_rms_rg():
+    r"""The q → 0 Guinier limit recovers sqrt(<Rg²>), not <Rg>.
+
+    This is why :meth:`EnsemblePredictor.compute_rg` returns the
+    root-mean-square Rg. The ensemble intensity is the population-weighted sum
+    of per-conformer intensities, and the Guinier expansion is linear in
+    :math:`R_g^2`, so the slope measures :math:`\langle R_g^2 \rangle`.
+
+    Over a wide window the fitted value sits *below* sqrt(<Rg²>) and can land
+    near <Rg> by coincidence; the two are told apart only by shrinking the fit
+    window, where the fit converges on sqrt(<Rg²>) and away from <Rg>.
+    """
+    from scipy.stats import linregress
+
+    from diff_ensemble.observables import get_ensemble_saxs
+
+    seq_len = 100
+    model = EnsembleVAE(seq_len=seq_len, latent_dim=16, ensemble_size=50)
+    rng = jax.random.PRNGKey(7)
+    params = model.init(rng, jnp.ones((1, seq_len, 4)), rng)["params"]  # type: ignore[index]
+    torsions, _, _ = model.apply({"params": params}, jnp.ones((1, seq_len, 4)), rng)  # type: ignore[misc]
+    coords = model.generate_coordinates(torsions)
+
+    center = jnp.mean(coords, axis=1, keepdims=True)
+    rg_sq = jnp.mean(jnp.sum((coords - center) ** 2, axis=-1), axis=1)
+    rms_rg = float(jnp.sqrt(jnp.mean(rg_sq)))
+    mean_rg = float(jnp.mean(jnp.sqrt(rg_sq)))
+
+    # The two definitions must actually differ, or the test proves nothing.
+    assert rms_rg > mean_rg, "Ensemble is monodisperse; cannot distinguish the definitions"
+
+    def guinier_rg(q_rg_limit: float) -> float:
+        q = jnp.linspace(1e-4, q_rg_limit / rms_rg, 60)
+        intensities = get_ensemble_saxs(coords, q, jnp.ones((seq_len * 3, len(q))))
+        slope = linregress(np.square(q), np.log(intensities)).slope
+        return float(np.sqrt(-3 * slope))
+
+    wide, narrow = guinier_rg(1.0), guinier_rg(0.3)
+    print(f"<Rg>={mean_rg:.3f}  sqrt(<Rg²>)={rms_rg:.3f}  Guinier: {wide:.3f} → {narrow:.3f}")
+
+    # Narrowing the window must move the fit toward sqrt(<Rg²>)...
+    assert abs(narrow - rms_rg) < abs(wide - rms_rg)
+    # ...converge on it...
+    assert narrow == pytest.approx(rms_rg, rel=0.02)
+    # ...and land closer to it than to the plain mean.
+    assert abs(narrow - rms_rg) < abs(narrow - mean_rg)
 
 
 def test_kratky_disorder_signature():

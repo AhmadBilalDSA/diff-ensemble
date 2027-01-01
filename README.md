@@ -1,5 +1,6 @@
 # 🧬 DiffEnsemble
 
+[![PyPI version](https://img.shields.io/pypi/v/diff-ensemble.svg)](https://pypi.org/project/diff-ensemble/)
 [![Tests](https://github.com/elkins-lab/diff-ensemble/actions/workflows/test.yml/badge.svg)](https://github.com/elkins-lab/diff-ensemble/actions/workflows/test.yml)
 [![Docs](https://github.com/elkins-lab/diff-ensemble/actions/workflows/docs.yml/badge.svg)](https://elkins-lab.github.io/diff-ensemble/)
 [![codecov](https://codecov.io/gh/elkins-lab/diff-ensemble/branch/main/graph/badge.svg)](https://codecov.io/gh/elkins-lab/diff-ensemble)
@@ -10,6 +11,10 @@
 [![Checked with mypy](https://img.shields.io/badge/type%20checked-mypy-blue)](https://mypy-lang.org/)
 
 **DiffEnsemble** is a high-performance, differentiable framework for predicting structural ensembles of Intrinsically Disordered Proteins (IDPs). By combining generative deep learning with hardware-accelerated biophysics, it bridges the gap between protein sequence and solution-state experimental data.
+
+![DiffEnsemble: canonical backbones built from torsions, a sampled 120-member ensemble, and Flory scaling of the generated prior](https://raw.githubusercontent.com/elkins-lab/diff-ensemble/main/docs/assets/hero.png)
+
+<sub>Left: α-helix, β-strand and polyproline-II backbones built by the differentiable geometry engine from canonical (φ, ψ) — the rise per residue matches textbook values. Centre: 120 conformers from one vmapped forward pass. Right: the generated prior follows Flory-like scaling. Reproduce with <a href="https://github.com/elkins-lab/diff-ensemble/blob/main/docs/assets/make_hero.py"><code>docs/assets/make_hero.py</code></a>.</sub>
 
 ---
 
@@ -34,39 +39,65 @@ Built entirely on **JAX**, the entire pipeline—from the VAE weights to the fin
 Unlike AlphaFold, which predicts a single static structure, IDPs exist as a "cloud" of interconverting conformations. DiffEnsemble predicts this **structural ensemble**, which is essential for understanding proteins that do not have a stable fold.
 
 ### Differentiable Physics Engine
-We use the **NeRF (Natural Extension Reference Frame)** algorithm to convert predicted torsions into 3D Cartesian coordinates. These coordinates are then passed to **DiffBiophys** kernels to calculate:
-- **SAXS**: Small-Angle X-ray Scattering profiles via the Debye formula.
-- **NMR**: Residual Dipolar Couplings (RDCs) and Chemical Shifts.
+We use the **NeRF (Natural Extension Reference Frame)** algorithm to convert predicted torsions into 3D Cartesian coordinates, with idealised bond geometry and a fixed *trans* peptide bond. These coordinates are then passed to **DiffBiophys** kernels to calculate:
+- **SAXS**: Small-Angle X-ray Scattering profiles via the Debye formula. ✅ Available
+- **NMR**: Residual Dipolar Couplings (RDCs) and Chemical Shifts. 🚧 *Planned* — the API exists in `diff_ensemble.observables`, but both raise `NotImplementedError` pending the `diff_biophys.nmr` kernels.
 
-### Scientific Validation
-DiffEnsemble is rigorously validated against peer-reviewed standards:
-- **Sic1 Benchmark**: Recapitulates the dimensions of the Sic1 IDP as determined by the **Forman-Kay Group** (*JACS 2020*).
-- **CASP16 T1200**: Benchmarked against the **Montelione Group's** SpA domain-linker-domain challenge using RDC Q-factors.
-- **Polymer Physics**: Obeys Flory's scaling laws ($R_g \propto N^{0.588}$) for random coils in a good solvent.
+### Current Status
+
+DiffEnsemble is **alpha** software and an active research project. The generative
+model, the differentiable geometry engine and the SAXS training loop work
+end-to-end; the pretrained weights and NMR observables do not exist yet. Today
+you train a model on your own data — there is no published checkpoint to
+download. Contributions and benchmark data are very welcome.
+
+### Validation
+
+What the test suite establishes today, on an **untrained** model:
+- **Geometric correctness**: generated backbones reproduce the canonical α-helix, β-strand and polyproline-II rise per residue; φ/ψ measured back out of the Cartesian coordinates match the values that went in; Cα–Cα spacing is 3.80 Å across the *trans* peptide bond.
+- **Polymer Physics**: the VAE prior follows Flory-like scaling, $R_g \propto N^{\nu}$ with $\nu \approx 0.56$ (ideal good-solvent value: 0.588).
+- **Internal consistency**: the ensemble $\sqrt{\langle R_g^2 \rangle}$ computed from coordinates agrees with a Guinier fit of the computed SAXS profile, converging on it as $q \to 0$, and the Kratky profile shows the expected disorder signature.
+
+Benchmarks that require a **trained** model are present as explicitly
+`xfail`-marked targets rather than passing assertions, so the gap is visible:
+- **Sic1** (Forman-Kay Group, *JACS 2020*): experimental $R_g \approx 30.5$ Å. The untrained prior gives ≈19.7 Å.
+- **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002, blocked on the RDC kernel.
 
 ---
 
 ## 🛠️ Quick Start
 
+```bash
+pip install diff-ensemble
+```
+
 ```python
 import jax
 import jax.numpy as jnp
-from diff_ensemble.model import EnsembleVAE
+
+from diff_ensemble import EnsembleVAE, save_ensemble_to_pdb
 
 # Initialize model (90 residues, 32 latent dims, 100 models)
 model = EnsembleVAE(seq_len=90, latent_dim=32, ensemble_size=100)
 rng = jax.random.PRNGKey(0)
 
+# Example sequence features — replace with a real PSSM or one-hot encoding
+batch_x = jnp.ones((1, 90, 4))
+
+# Initialize parameters (one-time cost; load a checkpoint instead once trained)
+params = model.init(rng, batch_x, rng)["params"]
+
 # Generate a structural ensemble from sequence features
-batch_x = jnp.ones((1, 90, 4))  # Example features
 torsions, mean, logvar = model.apply({"params": params}, batch_x, rng)
 coords = model.generate_coordinates(torsions)  # Shape: (100, 270, 3)
 
 # Save the cloud to a multi-model PDB for visualization
-from diff_ensemble.io import save_ensemble_to_pdb
-
 save_ensemble_to_pdb(coords, "ensemble_cloud.pdb")
 ```
+
+> The model above is **untrained** — it samples the VAE prior. See
+> [Training from Experimental Data](https://elkins-lab.github.io/diff-ensemble/getting-started/#training-from-experimental-data)
+> to fit an ensemble to your own SAXS profile.
 
 ## 📚 References
 
@@ -130,4 +161,4 @@ DiffEnsemble depends on and integrates with:
 Get started immediately with our interactive Jupyter notebooks:
 
 *   **[Quick Start: Differentiable IDP Ensemble Prediction](examples/quickstart_ensemble.ipynb)**: Train a VAE to predict structural ensembles constrained by SAXS data.
-    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/elkins/diff-ensemble/blob/main/examples/quickstart_ensemble.ipynb)
+    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/elkins-lab/diff-ensemble/blob/main/examples/quickstart_ensemble.ipynb)

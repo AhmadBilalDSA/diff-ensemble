@@ -127,15 +127,31 @@ class EnsemblePredictor:
         coords: jnp.ndarray,
         weights: jnp.ndarray | None = None,
     ) -> tuple[jnp.ndarray, jnp.ndarray]:
-        """Compute the ensemble-averaged radius of gyration.
+        r"""Compute the ensemble-averaged radius of gyration.
+
+        The ensemble value is the root-mean-square radius of gyration,
+        :math:`\sqrt{\langle R_g^2 \rangle}`, **not** the mean of the per-model
+        :math:`R_g`.  This is the quantity a scattering experiment reports: the
+        ensemble-averaged intensity is the population-weighted sum of the
+        per-conformer intensities, and the Guinier expansion
+        :math:`I(q) \approx I(0)\exp(-q^2 R_g^2 / 3)` is linear in
+        :math:`R_g^2`, so a Guinier fit of an ensemble recovers
+        :math:`\sqrt{\langle R_g^2 \rangle}`.
+
+        By Jensen's inequality :math:`\sqrt{\langle R_g^2 \rangle} \ge
+        \langle R_g \rangle`, with equality only for a perfectly monodisperse
+        ensemble.  The gap grows with conformational heterogeneity, so it is
+        widest for exactly the disordered ensembles this package targets —
+        which is why the mean is not a safe substitute.  Use
+        ``rg_per_model.mean()`` if the plain mean is what you want.
 
         Args:
             coords: ``(M, N, 3)`` ensemble coordinates.
             weights: ``(M,)`` population weights.  Defaults to uniform.
 
         Returns:
-            ``(avg_rg, rg_per_model)`` — the population-weighted mean Rg and
-            the per-model Rg array (both in Ångströms).
+            ``(rms_rg, rg_per_model)`` — the population-weighted
+            root-mean-square Rg and the per-model Rg array (both in Ångströms).
         """
         ensemble_size = coords.shape[0]
         if weights is None:
@@ -143,10 +159,13 @@ class EnsemblePredictor:
 
         center = jnp.mean(coords, axis=1, keepdims=True)  # (M, 1, 3)
         sq_dist = jnp.sum((coords - center) ** 2, axis=-1)  # (M, N)
-        rg_per_model = jnp.sqrt(jnp.mean(sq_dist, axis=1))  # (M,)
-        avg_rg = jnp.average(rg_per_model, weights=weights)
+        rg_sq_per_model = jnp.mean(sq_dist, axis=1)  # (M,) — Rg² per conformer
+        rg_per_model = jnp.sqrt(rg_sq_per_model)  # (M,)
 
-        return avg_rg, rg_per_model
+        # Average Rg², then take the root: sqrt(<Rg²>), not <Rg>.
+        rms_rg = jnp.sqrt(jnp.average(rg_sq_per_model, weights=weights))
+
+        return rms_rg, rg_per_model
 
     def compute_end_to_end_distance(
         self,
