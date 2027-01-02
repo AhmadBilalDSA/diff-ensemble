@@ -158,6 +158,8 @@ def test_load_saxs_reads_the_error_column_when_present(tmp_path):
 
     assert q.tolist() == [0.1, 0.2]
     assert intensity.tolist() == [2.0, 1.0]
+    # Narrows the Optional for mypy, and fails loudly if the column is dropped.
+    assert sigma is not None
     assert sigma.tolist() == [0.05, 0.02]
 
 
@@ -171,8 +173,10 @@ def test_load_saxs_converts_nanometres_to_angstrom(tmp_path):
 
 
 def test_load_saxs_requires_a_known_q_unit():
+    # The missing keyword is the point of the test, so mypy's complaint is
+    # correct and has to be silenced rather than fixed.
     with pytest.raises(TypeError):
-        load_saxs(SIC1_SAXS)
+        load_saxs(SIC1_SAXS)  # type: ignore[call-arg]
 
     with pytest.raises(ValueError, match="q_unit must be"):
         load_saxs(SIC1_SAXS, q_unit="A")
