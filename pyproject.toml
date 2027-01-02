@@ -91,8 +91,8 @@ exclude_lines = [
 
 [project]
 name = "diff-ensemble"
-version = "0.1.3"
-description = "Differentiable VAE-based structural ensemble prediction for disordered proteins"
+version = "0.2.0"
+description = "Differentiable JAX/Flax VAE for predicting conformational ensembles of flexible and intrinsically disordered proteins from SAXS data"
 readme = "README.md"
 authors = [{name = "George Elkins"}]
 license = "MIT"
@@ -101,14 +101,27 @@ keywords = [
     "jax",
     "flax",
     "protein",
+    "protein-structure",
     "structural-biology",
+    "bioinformatics",
     "intrinsically-disordered-proteins",
+    "disordered-proteins",
     "idp",
+    "flexible-proteins",
+    "protein-dynamics",
     "conformational-ensemble",
+    "conformational-heterogeneity",
+    "ensemble-generation",
     "saxs",
+    "small-angle-x-ray-scattering",
     "nmr",
     "variational-autoencoder",
+    "generative-model",
+    "deep-learning",
+    "machine-learning",
     "differentiable-programming",
+    "molecular-modeling",
+    "biophysics",
     "computational-biophysics",
 ]
 classifiers = [

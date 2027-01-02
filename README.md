@@ -10,7 +10,7 @@
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/type%20checked-mypy-blue)](https://mypy-lang.org/)
 
-**DiffEnsemble** is a high-performance, differentiable framework for predicting structural ensembles of Intrinsically Disordered Proteins (IDPs). By combining generative deep learning with hardware-accelerated biophysics, it bridges the gap between protein sequence and solution-state experimental data.
+**DiffEnsemble** generates conformational ensembles of **flexible and intrinsically disordered proteins** and refines them against solution-state experiments. The generative model (a VAE over backbone torsions) and the SAXS forward model are both written in JAX, so the whole pipeline is differentiable end-to-end: experimental data flows back as gradients into the ensemble, on CPU, GPU or TPU.
 
 ![DiffEnsemble: canonical backbones built from torsions, a sampled 120-member ensemble, and Flory scaling of the generated prior](https://raw.githubusercontent.com/elkins-lab/diff-ensemble/main/docs/assets/hero.png)
 
@@ -36,12 +36,15 @@ Built entirely on **JAX**, the entire pipeline—from the VAE weights to the fin
 ## 🧪 For Structural Biologists
 
 ### The "Ensemble" Concept
-Unlike AlphaFold, which predicts a single static structure, IDPs exist as a "cloud" of interconverting conformations. DiffEnsemble predicts this **structural ensemble**, which is essential for understanding proteins that do not have a stable fold.
+Unlike AlphaFold, which predicts a single static structure, a conformationally heterogeneous protein exists as a "cloud" of interconverting states. DiffEnsemble predicts this **structural ensemble**, which is what solution experiments actually measure.
+
+The clearest case is an intrinsically disordered protein (IDP), which has no stable fold at all, and IDPs are the primary target. The same machinery applies wherever a single structure is the wrong model — flexible interdomain linkers, mobile loops, and multidomain proteins whose domains reorient. The CASP16 T1200 benchmark below is one of these: two ordered SpA domains joined by a flexible linker, not an IDP.
 
 ### Differentiable Physics Engine
 We use the **NeRF (Natural Extension Reference Frame)** algorithm to convert predicted torsions into 3D Cartesian coordinates, with idealised bond geometry and a fixed *trans* peptide bond. These coordinates are then passed to **DiffBiophys** kernels to calculate:
 - **SAXS**: Small-Angle X-ray Scattering profiles via the Debye formula. ✅ Available
-- **NMR**: Residual Dipolar Couplings (RDCs) and Chemical Shifts. 🚧 *Planned* — the API exists in `diff_ensemble.observables`, but both raise `NotImplementedError` pending the `diff_biophys.nmr` kernels.
+- **NMR — RDCs**: ✅ ensemble-averaged Residual Dipolar Couplings, differentiable end-to-end. `get_ensemble_amide_rdc` reconstructs amide N–H vectors from the backbone; `get_ensemble_rdc` handles any bond given as an atom-index pair.
+- **NMR — chemical shifts**: 🚧 *Planned*. `get_ensemble_chemical_shifts` still raises `NotImplementedError`: upstream predicts Cα only, while the declared signature promises six nuclei ([#9](https://github.com/elkins-lab/diff-ensemble/issues/9)).
 
 ### Current Status
 
@@ -62,7 +65,7 @@ What the test suite establishes today, on an **untrained** model:
 Benchmarks that require a **trained** model are present as explicitly
 `xfail`-marked targets rather than passing assertions, so the gap is visible:
 - **Sic1** (Forman-Kay Group, *JACS 2020*): experimental $R_g \approx 30.5$ Å. The untrained prior gives ≈19.7 Å.
-- **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002, blocked on the RDC kernel.
+- **CASP16 T1200** (Montelione Group): SpA domain-linker-domain RDC Q-factor against BMRB 53002. The forward path now runs on a 120-residue SpA ensemble; the benchmark itself awaits the experimental RDC table ([#13](https://github.com/elkins-lab/diff-ensemble/issues/13)) and a trained model ([#10](https://github.com/elkins-lab/diff-ensemble/issues/10)).
 
 ---
 
@@ -150,10 +153,10 @@ DiffEnsemble depends on and integrates with:
 ```bibtex
 @software{diff_ensemble,
   author  = {Elkins, George},
-  title   = {DiffEnsemble: Differentiable structural ensemble prediction for IDPs},
-  year    = {2026},
+  title   = {DiffEnsemble: Differentiable structural ensemble prediction for flexible and disordered proteins},
+  year    = {2027},
   url     = {https://github.com/elkins-lab/diff-ensemble},
-  version = {0.1.3}
+  version = {0.2.0}
 }
 ```
 

@@ -4,11 +4,45 @@ import biotite.structure.io.pdb as pdb
 import numpy as np
 import pytest
 
+from diff_ensemble import load_ensemble_from_pdb
 from diff_ensemble.io import load_saxs, save_ensemble_to_pdb
 
 SIC1_SAXS = os.path.join(os.path.dirname(__file__), "data", "sic1_saxs.dat")
 
-SIC1_SAXS = os.path.join(os.path.dirname(__file__), "data", "sic1_saxs.dat")
+
+@pytest.mark.parametrize("n_models", [1, 3])
+def test_load_ensemble_round_trip(tmp_path, n_models):
+    coords = np.linspace(-2, 4, n_models * 18).reshape(n_models, 6, 3)
+    file_path = tmp_path / "ensemble.pdb"
+    save_ensemble_to_pdb(coords, str(file_path), res_names=["GLY", "ALA"])
+
+    loaded = load_ensemble_from_pdb(file_path)
+
+    assert loaded.shape == coords.shape
+    np.testing.assert_allclose(loaded, coords, rtol=0, atol=0.000501)
+
+
+def test_load_ensemble_rejects_side_chain_atoms(tmp_path):
+    file_path = tmp_path / "side_chain.pdb"
+    save_ensemble_to_pdb(np.zeros((1, 3, 3)), str(file_path))
+    lines = file_path.read_text().splitlines()
+    atom = next(line for line in lines if line.startswith("ATOM"))
+    lines.insert(lines.index(atom), atom[:12] + " CB " + atom[16:])
+    file_path.write_text("\n".join(lines) + "\n")
+
+    with pytest.raises(ValueError, match="only N, CA, C"):
+        load_ensemble_from_pdb(file_path)
+
+
+def test_load_ensemble_rejects_inconsistent_models(tmp_path):
+    file_path = tmp_path / "inconsistent.pdb"
+    save_ensemble_to_pdb(np.zeros((2, 3, 3)), str(file_path), res_names=["ALA"])
+    text = file_path.read_text()
+    first_model, end, remainder = text.partition("ENDMDL")
+    file_path.write_text(first_model + end + remainder.replace("ALA", "GLY"))
+
+    with pytest.raises(ValueError):
+        load_ensemble_from_pdb(file_path)
 
 
 def test_save_ensemble_to_pdb(tmp_path):
